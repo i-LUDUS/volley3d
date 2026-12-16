@@ -3,6 +3,7 @@ name = "volley3d"
 version = "0.1.0"
 description = "Volleybalclip naar 3D-skelet, metingen en interactieve viewer (i-LUDUS)"
 requires-python = ">=3.10"
+license = {text = "AGPL-3.0-only"}
 dependencies = ["ultralytics>=8.3", "numpy>=1.26", "scipy>=1.11", "opencv-python>=4.9"]
 
 [project.scripts]

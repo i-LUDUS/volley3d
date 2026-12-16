@@ -3,6 +3,8 @@
 Van één volleybalclip naar een 3D-skelet, biomechanische metingen en een interactieve viewer.
 Eén statische camera, geen markers: het net is de meetlat.
 
+**Demo:** https://i-ludus.github.io/volley3d/ (gesimuleerde smash, geen echte speler)
+
 ```
 clip.mp4 ──► 2D-pose (YOLO11-pose) ──► kalibratie op het net ──► 3D-reconstructie ──► metingen + viewer
              bal (kleurdetectie)                                                      smash3d.json
@@ -157,3 +159,17 @@ een betaald GitHub-plan). Zet er alleen clips op van spelers die daarmee akkoord
 - Lensvervorming wordt niet gecorrigeerd.
 
 Met een tweede camera kan stap 3 vervangen worden door echte triangulatie; dat is de logische volgende stap.
+
+## Licentie
+
+Copyright © 2026 i-LUDUS (https://i-ludus.net).
+
+volley3d valt onder de [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). Je mag de code gebruiken,
+aanpassen en verspreiden, op voorwaarde dat afgeleid werk onder dezelfde licentie blijft en de broncode
+beschikbaar is, ook als je het als online dienst aanbiedt.
+
+De licentie volgt die van [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), dat ook onder AGPL-3.0
+valt en waar deze pipeline rechtstreeks op steunt. Voor gebruik zonder de AGPL-verplichtingen is een
+Enterprise-licentie van Ultralytics nodig.
+
+Three.js (MIT) wordt alleen in de browser via een CDN geladen en maakt geen deel uit van deze repo.
