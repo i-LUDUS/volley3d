@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smash in 3D</title>
+<meta name="claude:search" content="Interactieve 3D-viewer van een gefilmde volleybalsmash: de originele video met skeletpunten naast een 3D-reconstructie op een volleybalveld. Je kunt afspelen in slow motion, scrubben, wisselen van camerastandpunt en metingen zoals spronghoogte en kniehoeken bekijken. Lijkt op een motion-capture-analyse of sport-highlight in 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#081a3a);--ink:light-dark(#0c1730,#eef2fb);--mute:light-dark(#4a5672,#a9b6d3);--line:light-dark(#dfe5f1,#1c3466);--card:light-dark(#f2f5fb,#0e2550);--blue:#1f4fa8;--deep:#0b2350;--orange:#e8743b;--yellow:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff;padding:18px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
+.tag{font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px;white-space:nowrap}
+</style>
+<header><div class="wrap">
+  <div><h1>Smash in 3D</h1><p>Eén clip, omgezet naar een 3D-skelet op het veld. De opname met de gedetecteerde punten loopt synchroon met de reconstructie: draai rond, vertraag en kijk mee vanuit de speler.</p></div>
+  <span class="tag" id="src">{{SOURCE}}</span>
+</div></header>
+
+<style>
+.stage{background:var(--deep);padding:0 0 12px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:860px){.duo{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.foot{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:16/9;align-self:center}
+.foot video{display:block;width:100%;height:100%;object-fit:cover}
+.foot span{position:absolute;left:8px;top:8px;font-size:12px;background:rgba(8,26,58,.8);color:#fff;padding:2px 8px;border-radius:4px}
+.duo.nofoot{grid-template-columns:minmax(0,1fr)}.duo.nofoot .foot{display:none}
+.view{position:relative;height:min(60vh,560px);min-height:360px;overflow:hidden;background:#0e2a5c;touch-action:none;border-radius:6px}
+.view canvas{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:0;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;font:600 12px/1.2 Barlow,sans-serif;color:#fff;background:rgba(8,26,58,.78);border-left:3px solid var(--yellow);padding:3px 7px;white-space:nowrap;transform:translate(8px,-50%)}
+.lbl.o{border-color:var(--orange)}.lbl.w{border-color:#fff}
+.pov{position:absolute;top:10px;left:10px;right:120px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto}.pov button{flex:none}
+.pov button,.ctl button{background:rgba(8,26,58,.8);color:#e7edfa;border:1px solid #33528f;border-radius:6px;padding:0 12px;min-height:36px;font-size:14px}
+.pov button[aria-pressed=true],.ctl button[aria-pressed=true]{background:var(--yellow);color:#0b2350;border-color:var(--yellow)}
+.clock{position:absolute;top:10px;right:10px;background:rgba(8,26,58,.85);color:#fff;border-radius:8px;padding:6px 12px;font:700 26px/1 "Barlow Condensed",sans-serif;text-align:right}
+.clock small{display:block;font:500 12px Barlow,sans-serif;color:#a9b6d3;margin-top:3px}
+.phase{position:absolute;left:10px;bottom:10px;background:var(--yellow);color:#0b2350;font:700 18px "Barlow Condensed",sans-serif;padding:4px 12px;border-radius:6px}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-top:12px;color:#e7edfa}
+#play{width:48px;min-height:44px;font-size:18px;padding:0}
+.track{flex:1 1 260px;position:relative;padding-top:38px}
+.track input{width:100%;accent-color:var(--yellow);height:28px;margin:0}
+.ctl .ev{position:absolute;top:0;transform:translateX(-50%);background:none;border:0;color:#a9b6d3;font-size:12px;padding:0 2px;min-height:0;white-space:nowrap}.ctl .ev.lo{top:16px}.ctl .ev.lo::after{height:4px}
+.ev::after{content:"";display:block;width:2px;height:8px;background:var(--orange);margin:1px auto 0}
+.ev:hover{color:#fff}
+.grp{display:flex;gap:4px;align-items:center}
+.grp span{font-size:13px;color:#a9b6d3;margin-right:2px}
+.ctl .grp button{padding:0 9px;min-height:36px}
+</style>
+<section class="stage"><div class="wrap" style="padding-top:12px">
+  <div class="duo" id="duo">
+  <div class="foot"><video id="vid" src="footage.mp4" muted playsinline preload="auto"></video><span>Opname + YOLO-pose</span></div>
+  <div class="view" id="view">
+    <div class="ov" id="ov"></div>
+    <div class="pov" id="pov"></div>
+    <div class="clock"><span id="t">T+0.00 s</span><small id="fr">frame 0</small></div>
+    <div class="phase" id="ph">Aanloop</div>
+  </div>
+  </div>
+  <div class="ctl">
+    <button id="play" aria-label="Afspelen">▶</button>
+    <div class="track"><div id="evs"></div><input type="range" id="scrub" min="0" max="1" step="0.001" value="0" aria-label="Tijd"></div>
+    <div class="grp" id="spd"><span>Snelheid</span></div>
+    <div class="grp"><button id="ann" aria-pressed="true">Annotaties</button><button id="trl" aria-pressed="true">Sporen</button><button id="vb" aria-pressed="true">Video</button></div>
+  </div>
+</div></section>
+
+<style>
+.sec{padding:36px 0 8px}
+.sec h2{font-size:clamp(28px,4.5vw,40px);margin-bottom:6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.m{background:var(--card);border-radius:10px;padding:14px 16px;border-top:4px solid var(--blue)}
+.m.hi{border-top-color:var(--orange)}
+.m b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif}
+.m b small{font-size:20px;margin-left:3px;color:var(--mute)}
+.m h3{margin:2px 0 6px;font-size:16px}
+.m p{margin:0;font-size:14px;color:var(--mute)}
+.m button{margin-top:8px;background:none;border:0;color:var(--blue);padding:0;font-weight:600;font-size:14px;min-height:28px}
+:root[data-theme=dark] .m button{color:#8fb1ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .m button{color:#8fb1ff}}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+<section class="sec"><div class="wrap">
+  <h2 id="headline">Metingen uit de beweging</h2>
+  <p class="lead">Elke waarde komt uit de 3D-reconstructie van deze ene clip. Tik op "Toon" om naar het moment te springen waarop de meting valt.</p>
+  <div class="grid" id="metrics"></div>
+  <p class="note">Schatting uit één camera: hoogtes en tijden zijn betrouwbaar tot op enkele centimeters, armbewegingen dwars op het beeld en de bal minder.</p>
+</div></section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;counter-reset:s;border-radius:10px;overflow:hidden}
+.st{padding:16px;background:var(--card);border-left:1px solid var(--line)}
+.st:first-child{border-left:0}
+.st h3{margin:0 0 4px;font-size:16px}
+.st h3::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;margin-right:8px}
+.st.now h3::before{background:var(--orange)}
+.st p{margin:0;font-size:14px;color:var(--mute)}
+.load{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0 8px}
+.load label{background:var(--blue);color:#fff;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.load input{position:absolute;opacity:0;width:1px;height:1px}
+#msg{font-size:14px;color:var(--mute)}
+details{background:var(--card);border-radius:10px;padding:12px 16px;margin:12px 0 40px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;line-height:1.45;margin:10px 0 0}
+#cp{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:0 12px;min-height:36px;margin-top:10px}
+footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--mute);font-size:13px}
+</style>
+<section class="sec"><div class="wrap">
+  <h2>Hoe deze reconstructie gemaakt is</h2>
+  <p class="lead">Eén statische camera schuin naast het net, geen markers of pak. Het net zelf is de meetlat.</p>
+  <div class="steps">
+    <div class="st"><h3>Opname</h3><p>{{FPS_TXT}}</p></div>
+    <div class="st"><h3>2D-pose</h3><p>Ultralytics YOLO11m-pose: 17 punten per frame, gemiddelde betrouwbaarheid {{CONF}}. De bal via kleurdetectie.</p></div>
+    <div class="st"><h3>Kalibratie</h3><p>Netpaal en netrand op {{NET_H}} m geven camerahoogte ({{CAM_H}} m) en kanteling. Controle: de onderrand komt uit op {{BOTTOM}} m (verwacht: {{BOTTOM_EXP}}).</p></div>
+    <div class="st"><h3>Naar 3D</h3><p>De voeten op de vloer bepalen de looplijn; elk punt ligt op een vlak langs die lijn. Mediane botlengtes: dij {{THIGH}} m, scheen {{SHANK}} m.</p></div>
+    <div class="st now"><h3>Analyseren</h3><p>Fasen en metingen gaan naar deze viewer, en als feiten naar de DMN-scoring.</p></div>
+  </div>
+  <div class="load">
+    <label for="file">Eigen JSON laden</label><input type="file" id="file" accept=".json,application/json">
+    <span id="msg">Verwacht 3D-keypoints in meter, net op x = 0.</span>
+  </div>
+  <details><summary>Dataformaat</summary>
+<pre id="fmt">{
+  "meta":   { "title": "Smash", "fps": 30, "net_height": 2.43 },
+  "joints": ["nose","l_eye","r_eye","l_ear","r_ear","l_shoulder","r_shoulder",
+             "l_elbow","r_elbow","l_wrist","r_wrist","l_hip","r_hip",
+             "l_knee","r_knee","l_ankle","r_ankle"],
+  "frames": [ [[x,y,z], ...17 punten], ... ],   // y omhoog, x richting net
+  "ball":   [ [x,y,z] | null, ... ],              // optioneel
+  "events": [ { "name": "Afsprong", "t": 1.25 } ] // optioneel
+}</pre>
+  <button id="cp">Kopieer formaat</button>
+  </details>
+</div></section>
+
+<footer><div class="wrap">Prototype i-LUDUS · YOLO11-pose (Ultralytics) · Rendering met Three.js · Reconstructie uit één camera, bedoeld als analysehulp, geen labometing.</div></footer>
+
+<script type="application/json" id="data">__DATA__</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
+const BONES = [["l_shoulder","r_shoulder"],["l_hip","r_hip"],["l_shoulder","l_hip"],["r_shoulder","r_hip"],["l_shoulder","l_elbow"],["l_elbow","l_wrist"],["r_shoulder","r_elbow"],["r_elbow","r_wrist"],["l_hip","l_knee"],["l_knee","l_ankle"],["r_hip","r_knee"],["r_knee","r_ankle"],["nose","l_eye"],["nose","r_eye"],["l_eye","l_ear"],["r_eye","r_ear"]];
+
+let D, J, dur, fps, ballOn;
+const view = $('view'), ov = $('ov');
+
+// ---------- scène ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e2a5c);
+scene.fog = new THREE.Fog(0x0e2a5c, 22, 48);
+const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 200);
+const ctr = new THREE.OrbitControls(cam, renderer.domElement);
+ctr.enableDamping = true; ctr.maxPolarAngle = Math.PI * 0.495; ctr.minDistance = 1.5; ctr.maxDistance = 30;
+
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a2a20, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(-3, 9, 5); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+scene.add(sun);
+
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o });
+const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); scene.add(b); return b; };
+// vrije zone + veld 18 x 9
+const free = new THREE.Mesh(new THREE.PlaneGeometry(30, 19), mat(0x1f4fa8));
+free.rotation.x = -Math.PI / 2; free.receiveShadow = true; scene.add(free);
+const court = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), mat(0xe8743b));
+court.rotation.x = -Math.PI / 2; court.position.y = 0.002; court.receiveShadow = true; scene.add(court);
+const white = mat(0xffffff, { roughness: 0.5 });
+[[0, 0, 0.05, 9], [-3, 0, 0.05, 9], [3, 0, 0.05, 9], [-9, 0, 0.05, 9], [9, 0, 0.05, 9], [0, -4.5, 18, 0.05], [0, 4.5, 18, 0.05]]
+  .forEach(([x, z, w, d]) => box(w, 0.004, d, white, x, 0.004, z));
+// net
+const NET_H = 2.43;
+const netM = new THREE.Mesh(new THREE.PlaneGeometry(10, 1), new THREE.MeshBasicMaterial({ color: 0x0b1530, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+netM.rotation.y = Math.PI / 2; scene.add(netM);
+const band = box(0.02, 0.07, 10, white, 0, 0, 0);
+const netParts = new THREE.Group(); scene.add(netParts);
+function setNet(h, pz = 5.5, az = 4.5) {
+  netM.position.y = h - 0.5; band.position.y = h - 0.035;
+  netM.scale.x = band.scale.z = (2 * pz) / 10;
+  netParts.clear();
+  [-pz, pz].forEach(z => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, h + 0.1, 0.1), mat(0xc9d3e6)); b.position.set(0, (h + 0.1) / 2, z); netParts.add(b); });
+  [-az, az].forEach(z => { for (let i = 0; i < 8; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.1, 0.02), mat(i % 2 ? 0xffffff : 0xd62828)); b.position.set(0, h + 0.05 + i * 0.1, z); netParts.add(b); } });
+}
+
+// skelet
+const hitC = 0xffd23f;
+const jointG = new THREE.SphereGeometry(0.045, 14, 10);
+const boneG = new THREE.CylinderGeometry(0.03, 0.03, 1, 10); boneG.translate(0, 0.5, 0); boneG.rotateX(Math.PI / 2);
+const skMat = mat(hitC, { roughness: 0.45, emissive: 0x332400 });
+const skel = new THREE.Group(); scene.add(skel);
+let jm = [], bm = [], head;
+function buildSkeleton() {
+  skel.clear(); jm = []; bm = [];
+  D.joints.forEach(() => { const m = new THREE.Mesh(jointG, skMat); m.castShadow = true; skel.add(m); jm.push(m); });
+  D.bones.forEach(() => { const m = new THREE.Mesh(boneG, skMat); m.castShadow = true; skel.add(m); bm.push(m); });
+  head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), skMat); head.castShadow = true; skel.add(head);
+}
+const tmp = new THREE.Vector3();
+function placeBone(m, a, b) { m.position.copy(a); m.scale.set(1, 1, a.distanceTo(b)); m.lookAt(b); }
+
+// bal
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.105, 24, 18), mat(0xffffff, { roughness: 0.4, emissive: 0x111111 }));
+ball.castShadow = true; scene.add(ball);
+const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.018, 8, 32), mat(0x1f4fa8)); ball.add(stripe);
+const stripe2 = stripe.clone(); stripe2.material = mat(0xffd23f); stripe2.rotation.y = Math.PI / 2; ball.add(stripe2);
+
+// sporen en spookbeelden
+const trails = new THREE.Group(); scene.add(trails);
+const hline = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.06, gapSize: 0.05 }));
+scene.add(hline);
+const pelvisMark = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.16, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+pelvisMark.rotation.x = -Math.PI / 2; scene.add(pelvisMark);
+
+// ---------- data ----------
+const V = (p) => new THREE.Vector3(p[0], p[1], p[2]);
+function pose(t) {
+  const f = Math.min(t * fps, D.frames.length - 1), i = Math.floor(f), k = f - i, j = Math.min(i + 1, D.frames.length - 1);
+  return D.frames[i].map((p, n) => V(p).lerp(V(D.frames[j][n]), k));
+}
+function ballAt(t) {
+  if (!D.ball) return null;
+  const f = Math.min(t * fps, D.ball.length - 1), i = Math.floor(f), j = Math.min(i + 1, D.ball.length - 1);
+  const a = D.ball[i], b = D.ball[j]; if (!a) return null;
+  return b ? V(a).lerp(V(b), f - i) : V(a);
+}
+const mid = (P, a, b) => P[J[a]].clone().add(P[J[b]]).multiplyScalar(0.5);
+const kneeAng = (P, s) => { const h = P[J[s + '_hip']], k = P[J[s + '_knee']], a = P[J[s + '_ankle']]; return THREE.MathUtils.radToDeg(h.clone().sub(k).angleTo(a.clone().sub(k))); };
+const evT = n => (D.events || []).find(e => e.name === n)?.t;
+
+function metrics() {
+  const F = D.frames.map((_, i) => pose(i / fps));
+  const py = F.map(P => mid(P, 'l_hip', 'r_hip').y);
+  const tOff = evT('Afsprong') ?? 0, tLand = evT('Landing'), tCon = evT('Balcontact');
+  const base = py[Math.round(tOff * fps)] ?? py[0];
+  const peak = Math.max(...py), pf = py.indexOf(peak);
+  const hand = F.map(P => Math.max(P[J.r_wrist].y, P[J.l_wrist].y));
+  const M = D.metrics || {};
+  const out = [
+    { k: 'Sprong', h: 'Spronghoogte', v: M.jump_height ?? peak - base, u: 'm', d: 2, t: pf / fps, p: M.pelvis_rise != null ? `Uit de vluchttijd (g·t²/8). Het bekken stijgt ${fmt(M.pelvis_rise)} m vanaf de afzet.` : 'Van afsprong tot hoogste punt van het bekken.', hi: 1 },
+    { k: 'Contact', h: 'Contacthoogte', v: M.contact_height ?? Math.max(...hand) + 0.12, u: 'm', d: 2, t: tCon ?? hand.indexOf(Math.max(...hand)) / fps, p: '', hi: 1 },
+  ];
+  out[1].p = `${fmt((out[1].v - NET_H) * 100, 0)} cm boven de netrand van ${fmt(NET_H)} m.`;
+  if (M.approach_speed != null) out.push({ h: 'Aanloopsnelheid', v: M.approach_speed, u: 'm/s', d: 1, t: evT('Remstap') ?? 0, p: 'Gemiddelde horizontale snelheid in de 0,4 s voor de afzet.' });
+  if (tLand != null) out.push({ h: 'Vluchttijd', v: M.flight_time ?? tLand - tOff, u: 's', d: 2, t: tOff, p: 'Tijd tussen afsprong en eerste voetcontact.' });
+  if (M.penultimate_knee != null) out.push({ h: 'Kniehoek remstap', v: M.penultimate_knee, u: '°', d: 0, t: evT('Remstap'), p: 'Kleinste kniehoek van het steunbeen tijdens de remstap: hier wordt aanloopsnelheid omgezet in hoogte.' });
+  const lf = tLand != null ? Math.round(tLand * fps) : null;
+  const lk = M.landing_knee ?? (lf != null ? Math.min(...F.slice(lf, lf + 10).map(P => Math.min(kneeAng(P, 'l'), kneeAng(P, 'r')))) : null);
+  if (lk != null) out.push({ h: 'Kniehoek landing', v: lk, u: '°', d: 0, t: (tLand ?? 0) + 0.2, p: 'Landen op twee voeten met gebogen knieën vangt de impact op.', hi: 1 });
+  if (M.broad_jump != null) out.push({ h: 'Voorwaartse sprong', v: M.broad_jump, u: 'm', d: 2, t: tLand, p: 'Horizontale afstand tussen afzet- en landingsplek: de aanvaller zweeft naar het net toe.' });
+  if (M.ball_speed != null) out.push({ h: 'Balsnelheid', v: M.ball_speed, u: 'km/u', d: 0, t: (tCon ?? 0) + 0.05, p: 'Direct na het contact, uit de baltracking. Ruwe schatting: de diepte van de bal is aangenomen.' });
+  if (M.contact_to_net != null) out.push({ h: 'Afstand tot net', v: M.contact_to_net, u: 'm', d: 2, t: tCon, p: 'Horizontale afstand van het contactpunt tot het net.' });
+  return out;
+}
+
+function renderMetrics() {
+  const ms = metrics();
+  $('metrics').innerHTML = ms.map((m, i) => `<div class="m${m.hi ? ' hi' : ''}"><h3>${esc(m.h)}</h3><b>${fmt(m.v, m.d)}<small>${esc(m.u)}</small></b><p>${esc(m.p)}</p>${m.t != null ? `<button data-t="${m.t}">Toon op ${fmt(m.t)} s</button>` : ''}</div>`).join('');
+  $('headline').textContent = `${fmt(ms[0].v)} m sprong, contact op ${fmt(ms[1].v)} m`;
+}
+
+function buildTrails() {
+  trails.clear();
+  const pts = (fn) => new THREE.BufferGeometry().setFromPoints(D.frames.map((_, i) => fn(pose(i / fps))));
+  trails.add(new THREE.Line(pts(P => mid(P, 'l_hip', 'r_hip')), new THREE.LineBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7 })));
+  trails.add(new THREE.Line(pts(P => P[J.r_wrist]), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })));
+  if (D.ball) {
+    const b = D.ball.filter(Boolean).map(V);
+    trails.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(b), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.1, gapSize: 0.1, transparent: true, opacity: 0.4 }))); trails.children.at(-1).computeLineDistances();
+  }
+  const ghostM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22 });
+  (D.events || []).filter(e => ['Remstap', 'Afsprong', 'Balcontact', 'Landing'].includes(e.name)).forEach(e => {
+    const P = pose(e.t);
+    D.bones.forEach(([a, b]) => { const m = new THREE.Mesh(boneG, ghostM); placeBone(m, P[J[a]], P[J[b]]); trails.add(m); });
+  });
+  // voetafdrukken afsprong / landing
+  ['Afsprong', 'Landing'].forEach((n, i) => {
+    const t = evT(n); if (t == null) return;
+    const P = pose(t), c = mid(P, 'l_ankle', 'r_ankle');
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.27, 40), new THREE.MeshBasicMaterial({ color: i ? 0xffffff : 0xffd23f }));
+    r.rotation.x = -Math.PI / 2; r.position.set(c.x, 0.01, c.z); trails.add(r);
+  });
+}
+
+// ---------- annotaties ----------
+const L = {};
+['pel', 'hand', 'knee', 'net', 'off', 'land', 'con'].forEach(k => { const d = document.createElement('div'); d.className = 'lbl'; ov.appendChild(d); L[k] = d; });
+L.net.classList.add('w'); L.off.classList.add('o'); L.land.classList.add('w'); L.con.classList.add('o');
+function put(el, v, txt) {
+  const p = v.clone().project(cam);
+  const vis = p.z < 1 && p.z > -1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1 && annOn;
+  el.style.display = vis ? '' : 'none';
+  if (!vis) return;
+  if (txt !== undefined && el.textContent !== txt) el.textContent = txt;
+  el.style.transform = `translate(${(p.x + 1) / 2 * view.clientWidth + 8}px, ${(1 - p.y) / 2 * view.clientHeight}px) translateY(-50%)`;
+}
+
+// ---------- camera's ----------
+const POVS = [
+  { id: 'orbit', n: 'Vrij' }, { id: 'gopro', n: 'Camera' }, { id: 'side', n: 'Zijkant' }, { id: 'back', n: 'Achter' },
+  { id: 'top', n: 'Boven' }, { id: 'eyes', n: 'Aanvaller' }, { id: 'block', n: 'Blokkeerder' }, { id: 'ball', n: 'Bal' }];
+let povId = 'orbit';
+$('pov').innerHTML = POVS.map(p => `<button data-p="${p.id}" aria-pressed="${p.id === povId}">${p.n}</button>`).join('');
+const camGoal = { look: new THREE.Vector3(), on: false };
+const G = { C: new THREE.Vector3(-1.5, 0, 0), h: new THREE.Vector3(1, 0, 0), n: new THREE.Vector3(0, 0, 1) };
+function frameScene() {
+  const tk = evT('Afsprong') ?? dur / 2;
+  const a = mid(pose(0), 'l_hip', 'r_hip'), b = mid(pose(tk), 'l_hip', 'r_hip');
+  G.C.set(b.x, 0, b.z);
+  G.h.set(b.x - a.x, 0, b.z - a.z); if (G.h.length() < 0.3) G.h.set(1, 0, 0); G.h.normalize();
+  G.n.set(-G.h.z, 0, G.h.x);
+  const c = D.meta.camera;
+  if (c && G.n.dot(new THREE.Vector3(c.pos[0] - G.C.x, 0, c.pos[2] - G.C.z)) < 0) G.n.negate();
+}
+function setPov(id) {
+  povId = id;
+  document.querySelectorAll('#pov button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === id));
+  ctr.enabled = id === 'orbit';
+  const fov = id === 'gopro' && D.meta.camera ? D.meta.camera.vfov : 50;
+  if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  if (id === 'orbit') {
+    const t = G.C.clone().add(new THREE.Vector3(0, 1.3, 0));
+    cam.position.copy(t).addScaledVector(G.n, 5.5).addScaledVector(G.h, -4).add(new THREE.Vector3(0, 1.8, 0));
+    ctr.target.copy(t); camGoal.on = false;
+  } else camGoal.on = true;
+}
+function povTarget(P, b) {
+  const pel = mid(P, 'l_hip', 'r_hip'), eye = P[J.nose], C = G.C, up = (y) => new THREE.Vector3(0, y, 0);
+  switch (povId) {
+    case 'gopro': { const c = D.meta.camera; return c ? [V(c.pos), V(c.look)] : [C.clone().addScaledVector(G.n, 6).add(up(1.2)), C.clone().add(up(1.3))]; }
+    case 'side': { const m = C.clone().addScaledVector(G.h, -0.6); return [m.clone().addScaledVector(G.n, 6).add(up(1.5)), m.add(up(1.4))]; }
+    case 'back': return [C.clone().addScaledVector(G.h, -6.5).add(up(2.2)), C.clone().addScaledVector(G.h, 2).add(up(1.8))];
+    case 'top': return [C.clone().addScaledVector(G.h, -0.8).add(up(11)).addScaledVector(G.n, 0.01), C.clone().addScaledVector(G.h, -0.8)];
+    case 'eyes': { const look = b && b.distanceTo(eye) < 6 ? b : eye.clone().addScaledVector(G.h, 3).setY(eye.y - 0.4); return [eye.clone().addScaledVector(G.h, 0.06).add(up(0.05)), look]; }
+    case 'block': return [new THREE.Vector3(0.45, 2.55, pel.z + 0.3), pel.clone().setY(pel.y + 0.6)];
+    case 'ball': return b ? [b.clone().addScaledVector(G.h, 0.7).addScaledVector(G.n, 0.9).add(up(0.35)), pel.clone().setY(pel.y + 0.5)] : [C.clone().addScaledVector(G.h, 2).addScaledVector(G.n, 3).add(up(3)), pel];
+  }
+}
+
+// ---------- afspelen ----------
+const vid = $('vid'); let vidOn = true;
+let t = 0, playing = false, speed = 0.25, annOn = true, last = performance.now();
+const SPEEDS = [0.1, 0.25, 0.5, 1];
+$('spd').insertAdjacentHTML('beforeend', SPEEDS.map(s => `<button data-s="${s}" aria-pressed="${s === speed}">${String(s).replace('.', ',')}×</button>`).join(''));
+
+function phaseAt(t) {
+  let n = 'Aanloop';
+  (D.events || []).forEach(e => { if (t >= e.t - 1e-6) n = e.name; });
+  return n;
+}
+function draw() {
+  const P = pose(t);
+  P.forEach((v, i) => jm[i].position.copy(v));
+  D.bones.forEach(([a, b], i) => placeBone(bm[i], P[J[a]], P[J[b]]));
+  const ear = mid(P, 'l_ear', 'r_ear'); head.position.copy(ear.lerp(P[J.nose], 0.35));
+  const b = ballAt(t); ballOn = !!b; ball.visible = ballOn; if (b) { ball.position.copy(b); ball.rotation.z = -t * 9; }
+  const pel = mid(P, 'l_hip', 'r_hip');
+  hline.geometry.setFromPoints([pel.clone().setY(0.01), pel]); hline.computeLineDistances();
+  pelvisMark.position.set(pel.x, 0.012, pel.z);
+  hline.visible = pelvisMark.visible = annOn;
+  if (camGoal.on) {
+    const [p, l] = povTarget(P, b);
+    const k = povId === 'eyes' || povId === 'ball' || povId === 'gopro' ? 1 : 0.12;
+    cam.position.lerp(p, k); camGoal.look.lerp(l, k === 1 ? 1 : 0.15); cam.lookAt(camGoal.look);
+  } else ctr.update();
+  renderer.render(scene, cam);
+  // labels
+  const off = evT('Afsprong'), land = evT('Landing'), con = evT('Balcontact');
+  const kn = Math.min(kneeAng(P, 'l'), kneeAng(P, 'r'));
+  const hand = P[J.r_wrist];
+  put(L.pel, pel, `Bekken ${fmt(pel.y)} m`);
+  const conOn = con != null && t >= con - 0.05 && t < con + 0.6;
+  put(L.hand, hand, `Hand ${fmt(hand.y)} m`); if (conOn) L.hand.style.display = 'none';
+  put(L.knee, P[J.r_knee], `Knie ${Math.round(kn)}°`);
+  put(L.net, new THREE.Vector3(0, NET_H, -4.2), `Net ${fmt(NET_H)} m`);
+    if (off != null) put(L.off, mid(pose(off), 'l_ankle', 'r_ankle').setY(0.02), 'Afsprong'); else L.off.style.display = 'none';
+  if (land != null && t >= land - 0.3) put(L.land, mid(pose(land), 'l_ankle', 'r_ankle').setY(0.02), 'Landing'); else L.land.style.display = 'none';
+  if (conOn) { const c = pose(con)[J.r_wrist].clone().add(new THREE.Vector3(0, 0.10, 0)); put(L.con, c, `Contact ${fmt(c.y)} m`); } else L.con.style.display = 'none';
+  if (vidOn && vid.readyState >= 1) { const vt = Math.min(t, (vid.duration || 99) - 0.01); if (Math.abs(vid.currentTime - vt) > 0.008 && !vid.seeking) vid.currentTime = vt; }
+  $('t').textContent = `T+${t.toFixed(2)} s`;
+  $('fr').textContent = `frame ${Math.round(t * fps)} / ${D.frames.length - 1}`;
+  $('ph').textContent = phaseAt(t);
+  if (document.activeElement !== $('scrub')) $('scrub').value = t;
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing) { t += dt * speed; if (t > dur) t = 0; }
+  draw();
+  requestAnimationFrame(loop);
+}
+function setPlay(p) { playing = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').setAttribute('aria-label', p ? 'Pauzeren' : 'Afspelen'); }
+function seek(x) { t = Math.max(0, Math.min(dur, x)); }
+
+function load(data, name) {
+  if (!Array.isArray(data.frames) || !data.frames.length) throw new Error('Geen "frames" gevonden.');
+  data.joints = data.joints || ["nose","l_eye","r_eye","l_ear","r_ear","l_shoulder","r_shoulder","l_elbow","r_elbow","l_wrist","r_wrist","l_hip","r_hip","l_knee","r_knee","l_ankle","r_ankle"];
+  data.bones = data.bones || BONES;
+  data.meta = data.meta || {};
+  D = data; J = Object.fromEntries(D.joints.map((n, i) => [n, i]));
+  ['l_hip','r_hip','l_knee','r_knee','l_ankle','r_ankle','l_wrist','r_wrist','nose','l_ear','r_ear'].forEach(n => { if (J[n] == null) throw new Error(`Keypoint "${n}" ontbreekt.`); });
+  fps = D.meta.fps || 30; dur = (D.frames.length - 1) / fps;
+  setNet(D.meta.net_height || NET_H, D.meta.post_z || 5.5, D.meta.antenna_z || 4.5);
+  $('scrub').max = dur; t = 0;
+  $('src').textContent = name || D.meta.source || 'Eigen data';
+  $('evs').innerHTML = (D.events || []).map((e, i) => `<button class="ev${i % 2 ? ' lo' : ''}" data-t="${e.t}" style="left:${e.t / dur * 100}%">${esc(e.name)}</button>`).join('');
+  buildSkeleton(); buildTrails(); renderMetrics(); frameScene(); setPov(povId);
+}
+
+// ---------- events ----------
+$('play').onclick = () => setPlay(!playing);
+$('scrub').oninput = e => { seek(+e.target.value); setPlay(false); };
+$('spd').onclick = e => { const s = e.target.dataset.s; if (!s) return; speed = +s; document.querySelectorAll('#spd button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s)); };
+$('pov').onclick = e => { if (e.target.dataset.p) setPov(e.target.dataset.p); };
+$('evs').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); } };
+$('metrics').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); view.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+$('ann').onclick = e => { annOn = !annOn; e.target.setAttribute('aria-pressed', annOn); if (!annOn) Object.values(L).forEach(l => l.style.display = 'none'); };
+$('vb').onclick = e => { vidOn = !vidOn; e.target.setAttribute('aria-pressed', vidOn); $('duo').classList.toggle('nofoot', !vidOn); };
+$('trl').onclick = e => { trails.visible = !trails.visible; e.target.setAttribute('aria-pressed', trails.visible); };
+$('cp').onclick = async e => { try { await navigator.clipboard.writeText($('fmt').textContent); e.target.textContent = 'Gekopieerd'; } catch { e.target.textContent = 'Kopiëren lukte niet'; } };
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { load(JSON.parse(await f.text()), f.name); vidOn = false; $('vb').setAttribute('aria-pressed', false); $('duo').classList.add('nofoot'); $('msg').textContent = `${f.name} geladen: ${D.frames.length} frames.`; }
+  catch (err) { $('msg').textContent = `Kon ${f.name} niet laden: ${err.message}`; }
+};
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); }
+  if (e.code === 'ArrowRight') { seek(t + 1 / fps); setPlay(false); }
+  if (e.code === 'ArrowLeft') { seek(t - 1 / fps); setPlay(false); }
+});
+const ro = new ResizeObserver(() => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); });
+ro.observe(view);
+
+load(JSON.parse($('data').textContent));
+seek(evT('Balcontact') ?? 0);
+setPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
