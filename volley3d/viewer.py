@@ -1,9 +1,14 @@
-"""Zet de viewer-app (viewer/index.html) naast de data, en bouwt een site-map voor GitHub Pages."""
+"""Zet de viewer-app (viewer/index.html + volley3d.js) naast de data, en bouwt een site-map voor GitHub Pages.
+
+volley3d.js is de browserversie van de pipeline ("Eigen video analyseren"); de ONNX-modellen staan in
+docs/models/ en worden, als ze naast de viewer ontbreken, van de Pages-site geladen.
+"""
 import json
 import os
 import shutil
 
 VIEWER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "viewer", "index.html")
+VIEWER_JS = os.path.join(os.path.dirname(VIEWER), "volley3d.js")
 
 
 def _viewer_path():
@@ -12,9 +17,14 @@ def _viewer_path():
     return VIEWER
 
 
+def _copy_viewer(dest):
+    shutil.copyfile(_viewer_path(), os.path.join(dest, "index.html"))
+    shutil.copyfile(VIEWER_JS, os.path.join(dest, "volley3d.js"))
+
+
 def build(out_dir):
     """Kopieert de viewer naar out_dir; die leest smash3d.json en footage.mp4 uit dezelfde map."""
-    shutil.copyfile(_viewer_path(), os.path.join(out_dir, "index.html"))
+    _copy_viewer(out_dir)
 
 
 def site(out_dir, site_dir, name):
@@ -25,7 +35,7 @@ def site(out_dir, site_dir, name):
         src = os.path.join(out_dir, f)
         if os.path.exists(src):
             shutil.copyfile(src, os.path.join(dest, f))
-    shutil.copyfile(_viewer_path(), os.path.join(site_dir, "index.html"))
+    _copy_viewer(site_dir)
     index = os.path.join(site_dir, "clips", "index.json")
     clips = json.load(open(index)) if os.path.exists(index) else []
     clips = [c for c in clips if c["name"] != name] + [{"name": name, "data": f"clips/{name}/smash3d.json",

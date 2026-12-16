@@ -11,6 +11,54 @@ clip.mp4 ──► 2D-pose (YOLO11-pose) ──► kalibratie op het net ──�
                                                                                       index.html + footage.mp4
 ```
 
+## Eigen video analyseren in de browser
+
+Op de site (https://i-ludus.github.io/volley3d/, of `viewer/index.html` via een webserver) kies je onder
+**Eigen video analyseren** een clip van je eigen toestel. De verwerking draait volledig in de browser: de video
+wordt niet geüpload en verlaat het toestel niet.
+
+1. **Video kiezen.** De beeldfrequentie wordt uit de video gemeten (aanpasbaar). Met *Van/Tot* beperk je de
+   verwerking tot de aanval; 3 à 5 s is genoeg.
+2. **Net aanklikken.** Zes punten in volgorde: twee op de bovenrand, twee op de onderrand, de voet van de netpaal
+   en (optioneel) de antenne. Een vergrootglas helpt bij het mikken, slepen stelt bij. Kies de nethoogte en de
+   camera (beeldhoek). De controle op de onderrand verschijnt meteen, zoals bij de Python-pipeline.
+   De laatste kalibratie wordt in de browser bewaard ("Vorige kalibratie") en kan als `calib.json` opgeslagen
+   worden, hetzelfde formaat als `--calib` van de CLI.
+3. **Verwerken.** YOLO11-pose draait via [ONNX Runtime Web](https://onnxruntime.ai/) (WebGPU als de browser
+   het kan, anders WebAssembly), de bal via kleurdetectie, daarna dezelfde reconstructie als in Python.
+   Het resultaat verschijnt in de viewer, met de originele video en de 2D-punten erover, en is te downloaden
+   als `smash3d.json`.
+
+Snelheid: met WebGPU (recente Chrome, Edge of Safari) enkele seconden tot een minuut voor een clip van 3 s;
+zonder WebGPU (WebAssembly, één thread op Pages) reken op 1 à 2 s per beeld met `yolo11n-pose` op 640 px.
+Een 4K-clip kost daarnaast ongeveer 0,2 s per beeld om te decoderen.
+
+Beperkingen in de browser:
+- De video moet in de browser afspelen. H.264-MP4 werkt overal; HEVC (GoPro-instelling "HEVC", vaak bij 4K 120 fps)
+  niet in elke browser. Zet de GoPro dan op H.264 of converteer eerst.
+- Het standaardmodel is `yolo11s-pose` op 960 px. De Python-pipeline gebruikt `yolo11m-pose` op 1280 px en is
+  daardoor iets nauwkeuriger op de 2D-punten. Kies 1280 px voor dezelfde resolutie.
+- Dezelfde aannames als hieronder: nethoogte zoals gekozen, beeldhoek van de cameramodus (geen fisheye),
+  geen correctie voor lensvervorming, diepte richting camera onzeker tot enkele tientallen centimeters.
+
+Code: [`viewer/volley3d.js`](viewer/volley3d.js) volgt `camera.py` en `reconstruct.py` regel voor regel.
+`tests/parity.mjs` controleert dat beide op dezelfde 2D-invoer hetzelfde resultaat geven:
+
+```bash
+python -m volley3d run clip.mp4 --calib calib.json --out out/
+python tests/export_parity.py out/ > /tmp/in.json
+node tests/parity.mjs /tmp/in.json calib.json out/smash3d.json
+```
+
+De modellen staan in [`docs/models/`](docs/models/) en zijn zo gemaakt (Ultralytics 8.4):
+
+```bash
+yolo export model=yolo11s-pose.pt format=onnx dynamic=True simplify=True opset=17
+```
+
+Een kopie van de viewer buiten `docs/` (bv. `out/index.html`) laadt het model van de Pages-site als het niet
+naast de pagina staat.
+
 ## Installatie
 
 ```bash
@@ -172,4 +220,8 @@ De licentie volgt die van [Ultralytics YOLO](https://github.com/ultralytics/ultr
 valt en waar deze pipeline rechtstreeks op steunt. Voor gebruik zonder de AGPL-verplichtingen is een
 Enterprise-licentie van Ultralytics nodig.
 
-Three.js (MIT) wordt alleen in de browser via een CDN geladen en maakt geen deel uit van deze repo.
+De ONNX-modellen in `docs/models/` zijn exporten van de YOLO11-pose-gewichten van Ultralytics en vallen ook onder
+AGPL-3.0.
+
+Three.js (MIT) en ONNX Runtime Web (MIT) worden alleen in de browser via een CDN geladen en maken geen deel uit
+van deze repo.
