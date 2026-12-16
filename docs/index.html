@@ -45,6 +45,7 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
 .foot video{display:block;width:100%;height:100%;object-fit:cover}
 .foot canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .foot.own video{object-fit:contain}
+.foot.frames video{display:none}
 .foot span{position:absolute;left:8px;top:8px;font-size:12px;background:rgba(8,26,58,.8);color:#fff;padding:2px 8px;border-radius:4px}
 .duo.nofoot{grid-template-columns:minmax(0,1fr)}.duo.nofoot .foot{display:none}
 .view{position:relative;height:min(60vh,560px);min-height:360px;overflow:hidden;background:#0e2a5c;touch-action:none;border-radius:6px}
@@ -467,8 +468,9 @@ function povTarget(P, b) {
 }
 
 // ---------- afspelen ----------
-const vid = $('vid'); let vidOn = true, vidOffset = 0, kp2d = null;
-// 2D-punten over de eigen video (de Python-pipeline brandt ze in footage.mp4, de browser tekent ze live)
+const vid = $('vid'); let vidOn = true, vidOffset = 0, kp2d = null, frameImgs = null;
+// Eigen video: de verwerkte beelden (kleine JPEG's) met de 2D-punten erover, per frame getekend, zodat beeld en
+// 3D altijd hetzelfde frame tonen. De Python-pipeline brandt de punten in footage.mp4.
 const kc = $('kp2d'), kx = kc.getContext('2d');
 const BONES2D = [[5, 6], [11, 12], [5, 11], [6, 12], [5, 7], [7, 9], [6, 8], [8, 10], [11, 13], [13, 15], [12, 14], [14, 16]], RIGHT2D = new Set([6, 8, 10, 12, 14, 16]);
 let kpLast = -1;
@@ -477,10 +479,14 @@ function drawKp2d() {
   const w = kc.clientWidth, h = kc.clientHeight, dpr = Math.min(devicePixelRatio, 2);
   if (kc.width !== Math.round(w * dpr)) { kc.width = Math.round(w * dpr); kc.height = Math.round(h * dpr); kpLast = -1; }
   const i = kp2d.first + Math.round(t * fps);
-  if (i === kpLast) return; kpLast = i;
-  kx.clearRect(0, 0, kc.width, kc.height);
-  const a = kp2d.kp[i]; if (!a) return;
+  if (i === kpLast) return;
   const s = Math.min(kc.width / kp2d.width, kc.height / kp2d.height), ox = (kc.width - kp2d.width * s) / 2, oy = (kc.height - kp2d.height * s) / 2;
+  const img = frameImgs && frameImgs[i];
+  if (img && !(img.complete && img.naturalWidth)) return;            // beeld nog aan het decoderen: volgende frame opnieuw
+  kpLast = i;
+  kx.clearRect(0, 0, kc.width, kc.height);
+  if (img) kx.drawImage(img, ox, oy, kp2d.width * s, kp2d.height * s);
+  const a = kp2d.kp[i]; if (!a) return;
   const P = j => [ox + a[j][0] * s, oy + a[j][1] * s], ok = j => a[j][2] > 0.3;
   kx.lineWidth = 2 * dpr;
   BONES2D.forEach(([x, y]) => { if (!ok(x) || !ok(y)) return; kx.strokeStyle = RIGHT2D.has(x) || RIGHT2D.has(y) ? '#ffd23f' : '#fff'; kx.beginPath(); kx.moveTo(...P(x)); kx.lineTo(...P(y)); kx.stroke(); });
@@ -575,7 +581,7 @@ $('pov').onclick = e => { if (e.target.dataset.p) setPov(e.target.dataset.p); };
 $('evs').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); } };
 $('metrics').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); view.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 $('ann').onclick = e => { annOn = !annOn; e.target.setAttribute('aria-pressed', annOn); if (!annOn) Object.values(L).forEach(l => l.style.display = 'none'); };
-$('vb').onclick = () => { if (vid.src) setVideo(!vidOn); };
+$('vb').onclick = () => { if (vid.getAttribute('src') || frameImgs) setVideo(!vidOn); };
 $('trl').onclick = e => { trails.visible = !trails.visible; e.target.setAttribute('aria-pressed', trails.visible); };
 $('cp').onclick = async e => { try { await navigator.clipboard.writeText($('fmt').textContent); e.target.textContent = 'Gekopieerd'; } catch { e.target.textContent = 'Kopiëren lukte niet'; } };
 $('file').onchange = async e => {
@@ -593,7 +599,7 @@ const ro = new ResizeObserver(() => { const w = view.clientWidth, h = view.clien
 ro.observe(view);
 
 // ---------- opstarten: data en video naast de pagina (of via ?data=...&video=...) ----------
-function setVideo(on) { vidOn = on; $('vb').setAttribute('aria-pressed', on); $('vb').disabled = !vid.src; $('duo').classList.toggle('nofoot', !on); }
+function setVideo(on) { vidOn = on; $('vb').setAttribute('aria-pressed', on); $('vb').disabled = !vid.getAttribute('src') && !frameImgs; $('duo').classList.toggle('nofoot', !on); }
 function report(D) {
   const r = D.meta.report; $('how').hidden = !r; if (!r) { $('note').textContent = 'Voorbeelddata zonder meetrapport.'; return; }
   const n = (v, d = 2) => v == null ? '–' : fmt(v, d);
@@ -602,13 +608,23 @@ function report(D) {
   $('h-bot').textContent = n(r.bottom_band, 3); $('h-exp').textContent = n(r.bottom_band_expected);
   $('h-thigh').textContent = n(r.segments?.thigh); $('h-shank').textContent = n(r.segments?.shank);
 }
-function ownVideo(on) { if (!on) { vidOffset = 0; kp2d = null; } $('duo').querySelector('.foot').classList.toggle('own', on); }
-// gebruikt door de analyse van een eigen video (onderaan): data + originele video + 2D-punten
+function ownVideo(on) {
+  if (!on) { vidOffset = 0; kp2d = null; }
+  if (frameImgs) { frameImgs.forEach(im => im && URL.revokeObjectURL(im.src)); frameImgs = null; }
+  const f = $('duo').querySelector('.foot'); f.classList.toggle('own', on); f.classList.remove('frames');
+}
+// gebruikt door de analyse van een eigen video (onderaan): data + verwerkte beelden met 2D-punten.
+// k2d = {kp, first, width, height, frames: [Blob | null]}; zonder frames wordt de originele video (videoUrl) gebruikt.
 window.V3D = {
   show(data, videoUrl, offset, k2d) {
     load(data, data.meta.title); report(D);
     ownVideo(true); vidOffset = offset || 0; kp2d = k2d || null; kpLast = -1;
-    vid.src = videoUrl; setVideo(true);
+    if (k2d && k2d.frames) {
+      frameImgs = k2d.frames.map(b => { if (!b) return null; const im = new Image(); im.decoding = 'async'; im.src = URL.createObjectURL(b); return im; });
+      vid.onerror = null; vid.pause(); vid.removeAttribute('src'); vid.load();
+      $('duo').querySelector('.foot').classList.add('frames');
+    } else vid.src = videoUrl;
+    setVideo(true);
     seek(evT('Balcontact') ?? 0); setPlay(false);
   },
 };
@@ -808,7 +824,7 @@ $('an-go').onclick = async () => {
     log.textContent = `Klaar. Spronghoogte ${fmt(M.jump_height)} m, contacthoogte ${fmt(M.contact_height)} m. De viewer bovenaan toont nu jouw clip.`;
     $('an-dl').hidden = false;
     const off = result.frameTimes[result.report.frames[0]];
-    window.V3D.show(result.data, url, off, { kp: result.kp, first: result.report.frames[0], width: result.width, height: result.height });
+    window.V3D.show(result.data, url, off, { kp: result.kp, first: result.report.frames[0], width: result.width, height: result.height, frames: result.frames });
     document.querySelector('.stage').scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
     log.textContent = err.name === 'AbortError' ? 'Gestopt.' : `Analyse mislukt: ${err.message}`;

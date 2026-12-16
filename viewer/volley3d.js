@@ -527,8 +527,13 @@ async function analyse(opts) {
   const lb = letterboxShape(width, H, imgsz);
   const box = document.createElement('canvas'); box.width = lb.W; box.height = lb.H;
   const bctx = box.getContext('2d', { willReadFrequently: true });
+  // kleine JPEG-kopie van elk verwerkt beeld: de viewer speelt die af in plaats van de originele video,
+  // want springen in een 4K-video met lange GOP is te traag om synchroon te blijven (zelfde idee als footage.mp4)
+  const thumbW = Math.min(960, width), thumbH = Math.round(H * thumbW / width);
+  const thumb = document.createElement('canvas'); thumb.width = thumbW; thumb.height = thumbH;
+  const tctx = thumb.getContext('2d');
   const track = makeTracker(), ballState = { prev: null };
-  const kp = [], balls = [];
+  const kp = [], balls = [], frames = [];
   const inName = session.inputNames[0], outName = session.outputNames[0];
   const tStart = performance.now();
   video.pause();
@@ -544,6 +549,8 @@ async function analyse(opts) {
     const k = track(decodePose(o.data, A, lb));
     kp.push(k || range(0, 17).map(() => [NaN, NaN, NaN]));
     balls.push(detectBallFrame(fctx.getImageData(0, 0, width, H), k, i, ballState));
+    tctx.drawImage(frame, 0, 0, thumbW, thumbH);
+    frames.push(await new Promise(r => thumb.toBlob(r, 'image/jpeg', 0.85)));
     if (o.dispose) o.dispose();
     const el = (performance.now() - tStart) / 1000, eta = el / (i + 1) * (times.length - i - 1);
     prog('pose', (i + 1) / times.length, null, { i: i + 1, n: times.length, eta, kp: kp[i], ball: balls[i], t: times[i] });
@@ -557,8 +564,10 @@ async function analyse(opts) {
   data.meta.source = opts.source || 'Eigen opname';
   data.meta.video_fps = vfps;
   data.meta.report = { ...report, step, video_fps: Math.round(vfps * 1000) / 1000 };
+  const [f0, f1] = report.frames;
+  frames.forEach((_, i) => { if (i < f0 || i >= f1) frames[i] = null; });   // alleen het stuk dat de viewer toont
   prog('done', 1, 'klaar');
-  return { data, report, kp, balls, frameTimes: times, width, height: H, backend };
+  return { data, report, kp, balls, frames, frameTimes: times, width, height: H, backend };
 }
 
 const api = { Camera, checkCalib, cleanKeypoints, reconstruct, detectBallFrame, decodePose, letterboxShape, toCHW,
