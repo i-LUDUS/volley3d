@@ -1,0 +1,11 @@
+{
+  "_uitleg": "Kalibratie van de testclip GX010054 (GoPro, 4K Linear). Pixels gemeten op 1920x1080.",
+  "image_size": [1920, 1080],
+  "hfov_deg": 85.8,
+  "net_height": 2.43,
+  "net_band_height": 1.0,
+  "net_top_band": [[1390, 285], [1900, 155]],
+  "net_bottom_band": [[1390, 515], [1900, 485]],
+  "post_base": [1260, 825],
+  "antenna": [1390, 285]
+}
