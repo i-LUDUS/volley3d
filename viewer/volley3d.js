@@ -426,7 +426,7 @@ const MODEL_FALLBACK = 'https://i-ludus.github.io/volley3d/models/';
 const COMMON_FPS = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 90, 100, 119, 119.88, 120, 200, 239.76, 240];
 
 function loadScript(src) {
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(`Kon ${src} niet laden`)); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.crossOrigin = 'anonymous'; s.src = src; s.onload = res; s.onerror = () => rej(new Error(`Kon ${src} niet laden`)); document.head.appendChild(s); });
 }
 
 async function fetchModel(name, onProgress) {

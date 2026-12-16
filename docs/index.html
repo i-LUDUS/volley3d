@@ -6,7 +6,7 @@
 <title>Smash in 3D</title>
 <meta name="claude:search" content="Interactieve 3D-viewer van een gefilmde volleybalsmash: de originele video met skeletpunten naast een 3D-reconstructie op een volleybalveld. Je kunt afspelen in slow motion, scrubben, wisselen van camerastandpunt en metingen zoals spronghoogte en kniehoeken bekijken. Lijkt op een motion-capture-analyse of sport-highlight in 3D.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" crossorigin="anonymous">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#081a3a);--ink:light-dark(#0c1730,#eef2fb);--mute:light-dark(#4a5672,#a9b6d3);--line:light-dark(#dfe5f1,#1c3466);--card:light-dark(#f2f5fb,#0e2550);--blue:#1f4fa8;--deep:#0b2350;--orange:#e8743b;--yellow:#ffd23f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -256,8 +256,8 @@ footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--mute);fo
 
 <footer><div class="wrap">Prototype i-LUDUS · YOLO11-pose (Ultralytics) · Rendering met Three.js · Reconstructie uit één camera, bedoeld als analysehulp, geen labometing. · <a href="https://github.com/i-LUDUS/volley3d" style="color:inherit">Broncode</a> (AGPL-3.0)</div></footer>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
