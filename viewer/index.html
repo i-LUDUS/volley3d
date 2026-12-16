@@ -298,7 +298,7 @@ const white = mat(0xffffff, { roughness: 0.5 });
 [[0, 0, 0.05, 9], [-3, 0, 0.05, 9], [3, 0, 0.05, 9], [-9, 0, 0.05, 9], [9, 0, 0.05, 9], [0, -4.5, 18, 0.05], [0, 4.5, 18, 0.05]]
   .forEach(([x, z, w, d]) => box(w, 0.004, d, white, x, 0.004, z));
 // net
-const NET_H = 2.43;
+let NET_H = 2.43;   // wordt bij het laden gezet uit meta.net_height (2,43 heren, 2,24 dames)
 const netM = new THREE.Mesh(new THREE.PlaneGeometry(10, 1), new THREE.MeshBasicMaterial({ color: 0x0b1530, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
 netM.rotation.y = Math.PI / 2; scene.add(netM);
 const band = box(0.02, 0.07, 10, white, 0, 0, 0);
@@ -368,7 +368,8 @@ function metrics() {
     { k: 'Sprong', h: 'Spronghoogte', v: M.jump_height ?? peak - base, u: 'm', d: 2, t: pf / fps, p: M.pelvis_rise != null ? `Uit de vluchttijd (g·t²/8). Het bekken stijgt ${fmt(M.pelvis_rise)} m vanaf de afzet.` : 'Van afsprong tot hoogste punt van het bekken.', hi: 1 },
     { k: 'Contact', h: 'Contacthoogte', v: M.contact_height ?? Math.max(...hand) + 0.12, u: 'm', d: 2, t: tCon ?? hand.indexOf(Math.max(...hand)) / fps, p: '', hi: 1 },
   ];
-  out[1].p = `${fmt((out[1].v - NET_H) * 100, 0)} cm boven de netrand van ${fmt(NET_H)} m.`;
+  const dh = Math.round((out[1].v - NET_H) * 100);
+  out[1].p = `${Math.abs(dh)} cm ${dh >= 0 ? 'boven' : 'onder'} de netrand van ${fmt(NET_H)} m.`;
   if (M.approach_speed != null) out.push({ h: 'Aanloopsnelheid', v: M.approach_speed, u: 'm/s', d: 1, t: evT('Remstap') ?? 0, p: 'Gemiddelde horizontale snelheid in de 0,4 s voor de afzet.' });
   if (tLand != null) out.push({ h: 'Vluchttijd', v: M.flight_time ?? tLand - tOff, u: 's', d: 2, t: tOff, p: 'Tijd tussen afsprong en eerste voetcontact.' });
   if (M.penultimate_knee != null) out.push({ h: 'Kniehoek remstap', v: M.penultimate_knee, u: '°', d: 0, t: evT('Remstap'), p: 'Kleinste kniehoek van het steunbeen tijdens de remstap: hier wordt aanloopsnelheid omgezet in hoogte.' });
@@ -546,7 +547,8 @@ function load(data, name) {
   D = data; J = Object.fromEntries(D.joints.map((n, i) => [n, i]));
   ['l_hip','r_hip','l_knee','r_knee','l_ankle','r_ankle','l_wrist','r_wrist','nose','l_ear','r_ear'].forEach(n => { if (J[n] == null) throw new Error(`Keypoint "${n}" ontbreekt.`); });
   fps = D.meta.fps || 30; dur = (D.frames.length - 1) / fps;
-  setNet(D.meta.net_height || NET_H, D.meta.post_z || 5.5, D.meta.antenna_z || 4.5);
+  NET_H = +D.meta.net_height || 2.43;
+  setNet(NET_H, D.meta.post_z || 5.5, D.meta.antenna_z || 4.5);
   $('scrub').max = dur; t = 0;
   $('src').textContent = name || D.meta.source || 'Eigen data';
   $('evs').innerHTML = (D.events || []).map((e, i) => `<button class="ev${i % 2 ? ' lo' : ''}" data-t="${e.t}" style="left:${e.t / dur * 100}%">${esc(e.name)}</button>`).join('');
