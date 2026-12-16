@@ -11,6 +11,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#081a3a);--ink:light-dark(#0c1730,#eef2fb);--mute:light-dark(#4a5672,#a9b6d3);--line:light-dark(#dfe5f1,#1c3466);--card:light-dark(#f2f5fb,#0e2550);--blue:#1f4fa8;--deep:#0b2350;--orange:#e8743b;--yellow:#ffd23f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
@@ -27,11 +28,13 @@ header{background:var(--blue);color:#fff;padding:18px 0 14px}
 header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
 header h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
+.hbtn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cta{background:var(--yellow);color:#0b2350;font-weight:600;text-decoration:none;border-radius:8px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center}
 .tag{font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px;white-space:nowrap}
 </style>
 <header><div class="wrap">
   <div><h1>Smash in 3D</h1><p>Een smash als 3D-skelet op het veld: draai rond, vertraag en kijk mee vanuit de speler. Bij een eigen opname loopt de video met de gedetecteerde punten synchroon mee.</p></div>
-  <span class="tag" id="src">Laden…</span>
+  <div class="hbtn"><a class="cta" href="#analyse">Eigen video analyseren</a><span class="tag" id="src">Laden…</span></div>
 </div></header>
 
 <style>
@@ -40,6 +43,8 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
 @media(min-width:860px){.duo{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
 .foot{position:relative;background:#000;border-radius:6px;overflow:hidden;aspect-ratio:16/9;align-self:center}
 .foot video{display:block;width:100%;height:100%;object-fit:cover}
+.foot canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.foot.own video{object-fit:contain}
 .foot span{position:absolute;left:8px;top:8px;font-size:12px;background:rgba(8,26,58,.8);color:#fff;padding:2px 8px;border-radius:4px}
 .duo.nofoot{grid-template-columns:minmax(0,1fr)}.duo.nofoot .foot{display:none}
 .view{position:relative;height:min(60vh,560px);min-height:360px;overflow:hidden;background:#0e2a5c;touch-action:none;border-radius:6px}
@@ -66,7 +71,7 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
 </style>
 <section class="stage"><div class="wrap" style="padding-top:12px">
   <div class="duo" id="duo">
-  <div class="foot"><video id="vid" muted playsinline preload="auto"></video><span>Opname + YOLO-pose</span></div>
+  <div class="foot"><video id="vid" muted playsinline preload="auto"></video><canvas id="kp2d"></canvas><span>Opname + YOLO-pose</span></div>
   <div class="view" id="view">
     <div class="ov" id="ov"></div>
     <div class="pov" id="pov"></div>
@@ -80,6 +85,102 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
     <div class="grp" id="spd"><span>Snelheid</span></div>
     <div class="grp"><button id="ann" aria-pressed="true">Annotaties</button><button id="trl" aria-pressed="true">Sporen</button><button id="vb" aria-pressed="true">Video</button></div>
   </div>
+</div></section>
+<style>
+.an{background:var(--card);border-bottom:1px solid var(--line);padding:22px 0}
+.an-intro{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.an h2{font-size:clamp(26px,4vw,34px)}
+.an p{margin:4px 0 0;color:var(--mute);max-width:72ch}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:0 16px;min-height:44px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.an input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.an-body{margin-top:18px;display:grid;gap:16px}
+.an-step{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.an-step h3{margin:0 0 8px;font-size:17px}
+.an-step h3 small{font-weight:500;color:var(--mute);margin-left:6px}
+.calib{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:960px){.calib{grid-template-columns:minmax(0,1fr) 300px}}
+.cwrap{position:relative;background:#000;border-radius:6px;overflow:hidden;touch-action:none}
+.cwrap canvas{display:block;width:100%;height:auto;cursor:crosshair}
+#loupe{position:absolute;width:150px;height:150px;border-radius:50%;border:2px solid var(--yellow);pointer-events:none;display:none;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.pts{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pts li button{width:100%;text-align:left;background:none;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:6px 10px;min-height:40px;display:flex;gap:8px;align-items:center}
+.pts li button[aria-pressed=true]{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,transparent)}
+.pts .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.pts .xy{margin-left:auto;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-top:10px}
+.row label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.row select,.row input[type=number],.row input[type=text]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 8px;min-height:38px}
+.row input[type=number]{width:96px}
+.row label.btn{display:inline-flex;font-size:inherit;color:var(--ink)}
+.row input[type=range]{width:min(100%,520px)}
+.chk{font-size:14px;margin-top:10px;padding:8px 12px;border-radius:6px;background:var(--card)}
+.chk.ok{border-left:4px solid #2e9d5b}.chk.bad{border-left:4px solid var(--orange)}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--orange);transition:width .2s}
+#an-log{font-size:13px;color:var(--mute);margin:0;white-space:pre-wrap}
+.privacy{font-size:13px;color:var(--mute)}
+</style>
+<section class="an" id="analyse"><div class="wrap">
+  <div class="an-intro">
+    <div><h2>Eigen video analyseren</h2>
+      <p>Kies een clip, klik het net aan en de analyse draait in deze browser. De video wordt niet geüpload: alles blijft op je toestel.</p></div>
+    <div><label class="btn" for="an-file">Video kiezen</label><input type="file" id="an-file" accept="video/*,.mp4,.mov,.m4v,.webm"></div>
+  </div>
+  <div class="an-body" id="an-body" hidden>
+    <div class="an-step">
+      <h3>1. Video <small id="an-info"></small></h3>
+      <div class="row">
+        <label>Beeldfrequentie (fps)<input type="number" id="an-fps" min="10" max="480" step="0.001"></label>
+        <label>Van (s)<input type="number" id="an-start" min="0" step="0.1" value="0"></label>
+        <label>Tot (s)<input type="number" id="an-end" min="0" step="0.1"></label>
+        <label>Titel<input type="text" id="an-title" maxlength="80" value="Smash"></label>
+      </div>
+      <p class="privacy" id="an-fpsnote"></p>
+    </div>
+    <div class="an-step">
+      <h3>2. Kalibratie op het net <small>klik de punten in volgorde aan, sleep om bij te stellen</small></h3>
+      <div class="calib">
+        <div>
+          <div class="cwrap" id="an-cwrap"><canvas id="an-canvas"></canvas><canvas id="loupe" width="150" height="150"></canvas></div>
+          <div class="row"><label style="flex:1">Beeld uit de video (s)<input type="range" id="an-t" min="0" step="0.01" value="0"></label></div>
+        </div>
+        <div>
+          <ul class="pts" id="an-pts"></ul>
+          <div class="row">
+            <label>Nethoogte<select id="an-net"><option value="2.43">2,43 m (heren)</option><option value="2.24">2,24 m (dames)</option><option value="2.35">2,35 m (jongens U17)</option><option value="2.15">2,15 m (U15)</option></select></label>
+            <label>Camera / beeldhoek<select id="an-fov"><option value="85.8">GoPro Linear 16:9 (86°)</option><option value="68">Smartphone hoofdcamera (68°)</option><option value="custom">Andere…</option></select></label>
+            <label id="an-fovc" hidden>Horizontale beeldhoek (°)<input type="number" id="an-fovv" min="30" max="140" step="0.1" value="85.8"></label>
+          </div>
+          <div class="row">
+            <button class="btn alt" id="an-prev" hidden>Vorige kalibratie</button>
+            <label class="btn alt" for="an-cfile">Kalibratie laden</label><input type="file" id="an-cfile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px">
+            <button class="btn alt" id="an-csave">Opslaan</button>
+          </div>
+          <div class="chk" id="an-chk">Klik eerst de punten aan.</div>
+        </div>
+      </div>
+    </div>
+    <div class="an-step">
+      <h3>3. Verwerken</h3>
+      <div class="row">
+        <label>Slaghand<select id="an-hand"><option value="right">Rechts</option><option value="left">Links</option></select></label>
+        <label>Model<select id="an-model"><option value="yolo11s-pose.onnx">YOLO11s-pose (nauwkeuriger)</option><option value="yolo11n-pose.onnx">YOLO11n-pose (sneller)</option></select></label>
+        <label>Resolutie model<select id="an-imgsz"><option value="640">640 px (snel)</option><option value="960" selected>960 px</option><option value="1280">1280 px (zoals Python)</option></select></label>
+        <button class="btn" id="an-go" disabled>Analyse starten</button>
+        <button class="btn alt" id="an-stop" hidden>Stoppen</button>
+      </div>
+      <div class="bar" aria-hidden="true"><i id="an-bar"></i></div>
+      <p id="an-log" role="status"></p>
+      <div class="row" id="an-dl" hidden>
+        <button class="btn alt" id="an-json">smash3d.json downloaden</button>
+        <button class="btn alt" id="an-view">Naar de viewer</button>
+      </div>
+      <p class="privacy">Aannames: nethoogte zoals gekozen, de beeldhoek van de gekozen cameramodus (geen fisheye: GoPro "Wide" of "SuperView" werkt niet), lensvervorming niet gecorrigeerd. De diepte richting camera is de zwakste as (enkele tientallen cm); hoogtes en tijden zijn nauwkeuriger. YOLO11-pose van Ultralytics (AGPL-3.0).</p>
+    </div>
+  </div>
+  <video id="an-vid" muted playsinline preload="auto" hidden></video>
 </div></section>
 
 <style>
@@ -365,7 +466,25 @@ function povTarget(P, b) {
 }
 
 // ---------- afspelen ----------
-const vid = $('vid'); let vidOn = true;
+const vid = $('vid'); let vidOn = true, vidOffset = 0, kp2d = null;
+// 2D-punten over de eigen video (de Python-pipeline brandt ze in footage.mp4, de browser tekent ze live)
+const kc = $('kp2d'), kx = kc.getContext('2d');
+const BONES2D = [[5, 6], [11, 12], [5, 11], [6, 12], [5, 7], [7, 9], [6, 8], [8, 10], [11, 13], [13, 15], [12, 14], [14, 16]], RIGHT2D = new Set([6, 8, 10, 12, 14, 16]);
+let kpLast = -1;
+function drawKp2d() {
+  if (!kp2d || !vidOn) { if (kpLast !== -2) { kx.clearRect(0, 0, kc.width, kc.height); kpLast = -2; } return; }
+  const w = kc.clientWidth, h = kc.clientHeight, dpr = Math.min(devicePixelRatio, 2);
+  if (kc.width !== Math.round(w * dpr)) { kc.width = Math.round(w * dpr); kc.height = Math.round(h * dpr); kpLast = -1; }
+  const i = kp2d.first + Math.round(t * fps);
+  if (i === kpLast) return; kpLast = i;
+  kx.clearRect(0, 0, kc.width, kc.height);
+  const a = kp2d.kp[i]; if (!a) return;
+  const s = Math.min(kc.width / kp2d.width, kc.height / kp2d.height), ox = (kc.width - kp2d.width * s) / 2, oy = (kc.height - kp2d.height * s) / 2;
+  const P = j => [ox + a[j][0] * s, oy + a[j][1] * s], ok = j => a[j][2] > 0.3;
+  kx.lineWidth = 2 * dpr;
+  BONES2D.forEach(([x, y]) => { if (!ok(x) || !ok(y)) return; kx.strokeStyle = RIGHT2D.has(x) || RIGHT2D.has(y) ? '#ffd23f' : '#fff'; kx.beginPath(); kx.moveTo(...P(x)); kx.lineTo(...P(y)); kx.stroke(); });
+  for (let j = 5; j < 17; j++) if (ok(j)) { kx.beginPath(); kx.arc(...P(j), 3 * dpr, 0, 7); kx.fillStyle = '#0c2850'; kx.fill(); kx.strokeStyle = '#fff'; kx.lineWidth = dpr; kx.stroke(); }
+}
 let t = 0, playing = false, speed = 0.25, annOn = true, last = performance.now();
 const SPEEDS = [0.1, 0.25, 0.5, 1];
 $('spd').insertAdjacentHTML('beforeend', SPEEDS.map(s => `<button data-s="${s}" aria-pressed="${s === speed}">${String(s).replace('.', ',')}×</button>`).join(''));
@@ -403,7 +522,8 @@ function draw() {
     if (off != null) put(L.off, mid(pose(off), 'l_ankle', 'r_ankle').setY(0.02), 'Afsprong'); else L.off.style.display = 'none';
   if (land != null && t >= land - 0.3) put(L.land, mid(pose(land), 'l_ankle', 'r_ankle').setY(0.02), 'Landing'); else L.land.style.display = 'none';
   if (conOn) { const c = pose(con)[J.r_wrist].clone().add(new THREE.Vector3(0, 0.10, 0)); put(L.con, c, `Contact ${fmt(c.y)} m`); } else L.con.style.display = 'none';
-  if (vidOn && vid.readyState >= 1) { const vt = Math.min(t, (vid.duration || 99) - 0.01); if (Math.abs(vid.currentTime - vt) > 0.008 && !vid.seeking) vid.currentTime = vt; }
+  if (vidOn && vid.readyState >= 1) { const vt = Math.min(vidOffset + t, (vid.duration || 99) - 0.01); if (Math.abs(vid.currentTime - vt) > 0.008 && !vid.seeking) vid.currentTime = vt; }
+  drawKp2d();
   $('t').textContent = `T+${t.toFixed(2)} s`;
   $('fr').textContent = `frame ${Math.round(t * fps)} / ${D.frames.length - 1}`;
   $('ph').textContent = phaseAt(t);
@@ -446,7 +566,7 @@ $('trl').onclick = e => { trails.visible = !trails.visible; e.target.setAttribut
 $('cp').onclick = async e => { try { await navigator.clipboard.writeText($('fmt').textContent); e.target.textContent = 'Gekopieerd'; } catch { e.target.textContent = 'Kopiëren lukte niet'; } };
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { load(JSON.parse(await f.text()), f.name); report(D); vid.removeAttribute('src'); setVideo(false); $('msg').textContent = `${f.name} geladen: ${D.frames.length} frames.`; }
+  try { load(JSON.parse(await f.text()), f.name); report(D); ownVideo(false); vid.removeAttribute('src'); setVideo(false); $('msg').textContent = `${f.name} geladen: ${D.frames.length} frames.`; }
   catch (err) { $('msg').textContent = `Kon ${f.name} niet laden: ${err.message}`; }
 };
 addEventListener('keydown', e => {
@@ -468,6 +588,16 @@ function report(D) {
   $('h-bot').textContent = n(r.bottom_band, 3); $('h-exp').textContent = n(r.bottom_band_expected);
   $('h-thigh').textContent = n(r.segments?.thigh); $('h-shank').textContent = n(r.segments?.shank);
 }
+function ownVideo(on) { if (!on) { vidOffset = 0; kp2d = null; } $('duo').querySelector('.foot').classList.toggle('own', on); }
+// gebruikt door de analyse van een eigen video (onderaan): data + originele video + 2D-punten
+window.V3D = {
+  show(data, videoUrl, offset, k2d) {
+    load(data, data.meta.title); report(D);
+    ownVideo(true); vidOffset = offset || 0; kp2d = k2d || null; kpLast = -1;
+    vid.src = videoUrl; setVideo(true);
+    seek(evT('Balcontact') ?? 0); setPlay(false);
+  },
+};
 async function start() {
   const q = new URLSearchParams(location.search);
   const dataUrl = q.get('data') || 'smash3d.json', videoUrl = q.get('video') || (q.get('data') ? null : 'footage.mp4');
@@ -485,6 +615,198 @@ async function start() {
   requestAnimationFrame(loop);
 }
 start();
+}
+</script>
+<script src="volley3d.js"></script>
+<script>
+// ---------- eigen video analyseren (alles lokaal, zie volley3d.js) ----------
+{
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
+const PTS = [
+  { k: 'top0', n: 'Bovenrand net, punt bij de paal', c: '#ffd23f' },
+  { k: 'top1', n: 'Bovenrand net, zo ver mogelijk', c: '#ffd23f' },
+  { k: 'bot0', n: 'Onderrand net, punt bij de paal', c: '#e8743b' },
+  { k: 'bot1', n: 'Onderrand net, zo ver mogelijk', c: '#e8743b' },
+  { k: 'post', n: 'Voet van de netpaal (op de vloer)', c: '#4cc9f0' },
+  { k: 'ant', n: 'Antenne op de bovenrand (optioneel)', c: '#ffffff' },
+];
+const W = 1920;                       // verwerkingsbreedte, zoals de Python-pipeline
+const vid = $('an-vid'), cv = $('an-canvas'), ctx = cv.getContext('2d'), loupe = $('loupe'), lctx = loupe.getContext('2d');
+let file = null, url = null, H = 1080, pts = {}, active = 0, drag = null, result = null, abort = null;
+
+const lsKey = 'volley3d.calib';
+const imageSize = () => [W, H];
+function calib() {
+  if (!['top0', 'top1', 'bot0', 'bot1', 'post'].every(k => pts[k])) return null;
+  const fov = $('an-fov').value === 'custom' ? +$('an-fovv').value : +$('an-fov').value;
+  const c = { image_size: imageSize(), hfov_deg: fov, net_height: +$('an-net').value, net_band_height: 1.0,
+              net_top_band: [pts.top0, pts.top1], net_bottom_band: [pts.bot0, pts.bot1], post_base: pts.post };
+  if (pts.ant) c.antenna = pts.ant;
+  return c;
+}
+function setCalib(c) {
+  const sx = W / c.image_size[0], sy = H / c.image_size[1], S = p => [p[0] * sx, p[1] * sy];
+  pts = { top0: S(c.net_top_band[0]), top1: S(c.net_top_band[1]), bot0: S(c.net_bottom_band[0]), bot1: S(c.net_bottom_band[1]), post: S(c.post_base) };
+  if (c.antenna) pts.ant = S(c.antenna);
+  $('an-net').value = [...$('an-net').options].some(o => +o.value === c.net_height) ? String(c.net_height) : $('an-net').value;
+  const known = [...$('an-fov').options].find(o => +o.value === c.hfov_deg);
+  $('an-fov').value = known ? known.value : 'custom'; $('an-fovv').value = c.hfov_deg; $('an-fovc').hidden = !!known;
+  active = PTS.findIndex(p => !pts[p.k]); if (active < 0) active = PTS.length - 1;
+  redraw();
+}
+function check() {
+  const c = calib(), el = $('an-chk');
+  $('an-go').disabled = !c || !file;
+  if (!c) { el.className = 'chk'; el.textContent = `Nog aan te klikken: ${PTS.filter(p => p.k !== 'ant' && !pts[p.k]).map(p => p.n.toLowerCase()).join(', ')}.`; return; }
+  let r;
+  try { r = Volley3D.checkCalib(c); } catch { r = { valid: false }; }
+  if (!r.valid) { el.className = 'chk bad'; el.textContent = 'Met deze punten kan de camera niet berekend worden. Controleer de volgorde: bovenrand, onderrand, dan de paalvoet.'; $('an-go').disabled = true; return; }
+  el.className = 'chk ' + (r.ok ? 'ok' : 'bad');
+  el.innerHTML = `Camera ${fmt(r.camera_height)} m hoog, kanteling ${fmt(r.pitch_deg, 1)}°. Onderrand net: ${fmt(r.bottom_band, 3)} m (verwacht ${fmt(r.bottom_band_expected)}).`
+    + (r.ok ? ' Kalibratie klopt.' : ' <b>Wijkt meer dan 8 cm af</b>: controleer de punten of de beeldhoek.')
+    + (pts.ant ? '' : ' Zonder antenne staat de zijlijn op een geschatte plek.');
+}
+function listPts() {
+  $('an-pts').innerHTML = PTS.map((p, i) => `<li><button data-i="${i}" aria-pressed="${i === active}"><span class="dot" style="background:${p.c}"></span>${i + 1}. ${p.n}<span class="xy">${pts[p.k] ? pts[p.k].map(v => Math.round(v)).join(', ') : '–'}</span></button></li>`).join('');
+}
+function redraw() {
+  if (!vid.videoWidth) return;
+  ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+  const s = cv.width / W, lw = Math.max(1.5, cv.width / 900);
+  const line = (a, b, col) => {           // lijn door twee punten, over het hele beeld verlengd
+    if (!a || !b) return;
+    const dx = b[0] - a[0], dy = b[1] - a[1], k = 4;
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([8 * lw, 6 * lw]);
+    ctx.beginPath(); ctx.moveTo((a[0] - k * dx) * s, (a[1] - k * dy) * s); ctx.lineTo((b[0] + k * dx) * s, (b[1] + k * dy) * s); ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  line(pts.top0, pts.top1, '#ffd23f'); line(pts.bot0, pts.bot1, '#e8743b');
+  PTS.forEach((p, i) => {
+    const q = pts[p.k]; if (!q) return;
+    ctx.beginPath(); ctx.arc(q[0] * s, q[1] * s, 7 * lw, 0, 7); ctx.strokeStyle = '#000'; ctx.lineWidth = 3 * lw; ctx.stroke();
+    ctx.strokeStyle = p.c; ctx.lineWidth = 1.5 * lw; ctx.stroke();
+    ctx.fillStyle = p.c; ctx.font = `600 ${14 * lw}px Barlow, sans-serif`; ctx.fillText(String(i + 1), q[0] * s + 9 * lw, q[1] * s - 9 * lw);
+  });
+  listPts(); check();
+}
+function toImg(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
+}
+function showLoupe(e, p) {
+  const r = cv.getBoundingClientRect(), wr = $('an-cwrap').getBoundingClientRect();
+  const sx = cv.width / W, z = 4, L = 150;
+  lctx.imageSmoothingEnabled = false;
+  lctx.fillStyle = '#000'; lctx.fillRect(0, 0, L, L);
+  lctx.drawImage(cv, p[0] * sx - L / z / 2, p[1] * sx - L / z / 2, L / z, L / z, 0, 0, L, L);
+  lctx.strokeStyle = '#ffd23f'; lctx.lineWidth = 1; lctx.beginPath(); lctx.moveTo(L / 2, 0); lctx.lineTo(L / 2, L); lctx.moveTo(0, L / 2); lctx.lineTo(L, L / 2); lctx.stroke();
+  const x = e.clientX - wr.left, y = e.clientY - wr.top;
+  loupe.style.left = `${x + (x > wr.width - 190 ? -170 : 20)}px`; loupe.style.top = `${Math.max(0, y - 170)}px`; loupe.style.display = 'block';
+}
+cv.addEventListener('pointerdown', e => {
+  const p = toImg(e), s = 14 * W / cv.getBoundingClientRect().width;
+  // het actieve punt is nog niet gezet: altijd plaatsen (de antenne valt vaak samen met punt 1)
+  const hit = pts[PTS[active].k] ? PTS.findIndex(q => pts[q.k] && Math.hypot(pts[q.k][0] - p[0], pts[q.k][1] - p[1]) < s) : -1;
+  if (hit >= 0) { drag = hit; active = hit; }
+  else { pts[PTS[active].k] = p; drag = active; }
+  cv.setPointerCapture(e.pointerId); redraw(); showLoupe(e, p);
+});
+cv.addEventListener('pointermove', e => {
+  const p = toImg(e);
+  if (drag != null) { pts[PTS[drag].k] = p; redraw(); }
+  if (drag != null || e.pointerType === 'mouse') showLoupe(e, p);
+});
+const endDrag = () => {
+  if (drag == null) return;
+  if (drag === active) { const nxt = PTS.findIndex(q => !pts[q.k]); if (nxt >= 0) active = nxt; }
+  drag = null; loupe.style.display = 'none'; redraw();
+};
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('pointerleave', () => { if (drag == null) loupe.style.display = 'none'; });
+$('an-pts').onclick = e => { const b = e.target.closest('button'); if (b) { active = +b.dataset.i; listPts(); } };
+['an-net', 'an-fovv'].forEach(id => $(id).oninput = check);
+$('an-fov').onchange = () => { $('an-fovc').hidden = $('an-fov').value !== 'custom'; check(); };
+let seekBusy = false, seekWant = null;
+$('an-t').oninput = async e => {
+  seekWant = +e.target.value; if (seekBusy) return;
+  seekBusy = true;
+  while (seekWant != null) { const t = seekWant; seekWant = null; await Volley3D.seekTo(vid, t, true); redraw(); }
+  seekBusy = false;
+};
+
+// kalibratie bewaren: localStorage (zelfde camerapositie) en als JSON voor de Python-CLI
+$('an-prev').onclick = () => { try { setCalib(JSON.parse(localStorage.getItem(lsKey))); } catch { } };
+$('an-csave').onclick = () => { const c = calib(); if (c) download(JSON.stringify(c, null, 2), 'calib.json'); };
+$('an-cfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { setCalib(JSON.parse(await f.text())); } catch (err) { $('an-chk').textContent = `Kon ${f.name} niet lezen.`; } };
+function download(text, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('an-file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  file = f; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(f);
+  result = null; pts = {}; active = 0; $('an-go').disabled = true; $('an-dl').hidden = true; $('an-bar').style.width = '0'; $('an-log').textContent = '';
+  $('an-body').hidden = false; $('an-info').textContent = `${f.name} laden…`;
+  vid.src = url;
+  try { await new Promise((res, rej) => { vid.onloadeddata = res; vid.onerror = () => rej(new Error('Deze browser kan de video niet afspelen (probeer H.264 MP4; HEVC werkt niet overal).')); }); }
+  catch (err) { $('an-info').textContent = err.message; return; }
+  H = Math.round(vid.videoHeight * W / vid.videoWidth / 2) * 2;
+  cv.width = Math.min(vid.videoWidth, 1920); cv.height = Math.round(cv.width * vid.videoHeight / vid.videoWidth);
+  $('an-t').max = Math.max(0, vid.duration - 0.05);
+  $('an-end').value = vid.duration.toFixed(2); $('an-end').max = $('an-start').max = vid.duration.toFixed(2);
+  $('an-title').value = f.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Smash';
+  $('an-info').textContent = `${f.name}: ${vid.videoWidth}×${vid.videoHeight}, ${fmt(vid.duration, 1)} s. Beeldfrequentie meten…`;
+  const fps = await Volley3D.estimateFps(vid);
+  $('an-fps').value = fps || 60;
+  $('an-info').textContent = `${f.name}: ${vid.videoWidth}×${vid.videoHeight}, ${fmt(vid.duration, 1)} s, ${fps ? fmt(fps, fps % 1 ? 2 : 0) + ' fps' : 'fps onbekend'}`;
+  $('an-fpsnote').textContent = fps ? 'De beeldfrequentie is uit de video gemeten. Pas aan als je de echte waarde kent (bv. GoPro 119,88).' : 'Kon de beeldfrequentie niet meten: vul ze zelf in.';
+  await Volley3D.seekTo(vid, Math.min(1, vid.duration / 2), true); $('an-t').value = vid.currentTime;
+  const prev = localStorage.getItem(lsKey); $('an-prev').hidden = !prev;
+  redraw();
+  if (vid.duration > 8) $('an-fpsnote').textContent += ' Tip: beperk "Van/Tot" tot de aanval (3 à 5 s), dat scheelt veel rekentijd.';
+};
+
+$('an-go').onclick = async () => {
+  const c = calib(); if (!c) return;
+  localStorage.setItem(lsKey, JSON.stringify(c));
+  abort = new AbortController();
+  $('an-go').disabled = true; $('an-stop').hidden = false; $('an-dl').hidden = true;
+  const log = $('an-log'), bar = $('an-bar');
+  const lines = [];
+  try {
+    result = await Volley3D.analyse({
+      video: vid, calib: c, vfps: +$('an-fps').value, start: +$('an-start').value, end: +$('an-end').value,
+      model: $('an-model').value, imgsz: +$('an-imgsz').value, hand: $('an-hand').value,
+      title: $('an-title').value, source: file.name, signal: abort.signal,
+      onProgress(stage, frac, msg, info) {
+        if (msg) lines.push(msg);
+        if (stage === 'model' && frac != null) bar.style.width = `${frac * 10}%`;
+        if (stage === 'pose') bar.style.width = `${10 + frac * 88}%`;
+        const tail = info ? `\npose: beeld ${info.i} van ${info.n}, nog ongeveer ${Math.ceil(info.eta / 60 * 10) / 10 < 1 ? Math.ceil(info.eta) + ' s' : fmt(info.eta / 60, 1) + ' min'}` : '';
+        log.textContent = lines.slice(-3).join('\n') + tail;
+      },
+    });
+    bar.style.width = '100%';
+    window.__v3dLast = result;   // voor tests en de console
+    const M = result.data.metrics;
+    log.textContent = `Klaar. Spronghoogte ${fmt(M.jump_height)} m, contacthoogte ${fmt(M.contact_height)} m. De viewer bovenaan toont nu jouw clip.`;
+    $('an-dl').hidden = false;
+    const off = result.frameTimes[result.report.frames[0]];
+    window.V3D.show(result.data, url, off, { kp: result.kp, first: result.report.frames[0], width: result.width, height: result.height });
+    document.querySelector('.stage').scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    log.textContent = err.name === 'AbortError' ? 'Gestopt.' : `Analyse mislukt: ${err.message}`;
+    bar.style.width = '0';
+  } finally {
+    $('an-go').disabled = !calib(); $('an-stop').hidden = true; abort = null;
+  }
+};
+$('an-stop').onclick = () => abort && abort.abort();
+$('an-json').onclick = () => result && download(JSON.stringify(result.data), `${($('an-title').value || 'smash').replace(/[^\w-]+/g, '_')}.smash3d.json`);
+$('an-view').onclick = () => document.querySelector('.stage').scrollIntoView({ behavior: 'smooth' });
+addEventListener('resize', () => redraw());
 }
 </script>
 </body>
