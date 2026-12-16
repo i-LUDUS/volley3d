@@ -1,0 +1,6 @@
+out/
+*.pt
+__pycache__/
+.venv/
+*.mp4
+!examples/*.mp4
