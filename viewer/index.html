@@ -523,17 +523,29 @@ function draw() {
     if (off != null) put(L.off, mid(pose(off), 'l_ankle', 'r_ankle').setY(0.02), 'Afsprong'); else L.off.style.display = 'none';
   if (land != null && t >= land - 0.3) put(L.land, mid(pose(land), 'l_ankle', 'r_ankle').setY(0.02), 'Landing'); else L.land.style.display = 'none';
   if (conOn) { const c = pose(con)[J.r_wrist].clone().add(new THREE.Vector3(0, 0.10, 0)); put(L.con, c, `Contact ${fmt(c.y)} m`); } else L.con.style.display = 'none';
-  if (vidOn && vid.readyState >= 1) { const vt = Math.min(vidOffset + t, (vid.duration || 99) - 0.01); if (Math.abs(vid.currentTime - vt) > 0.008 && !vid.seeking) vid.currentTime = vt; }
+  // stilstaand of scrubben: de video springt naar t. Tijdens het afspelen is de video zelf de klok (zie loop),
+  // want elke sprong in een lange GOP (bv. 4K GoPro) kost 0,1-0,3 s en dan loopt het beeld achter.
+  if (vidOn && vid.readyState >= 1 && !videoClock()) { const vt = Math.min(vidOffset + t, (vid.duration || 99) - 0.01); if (Math.abs(vid.currentTime - vt) > 0.008 && !vid.seeking) vid.currentTime = vt; }
   drawKp2d();
   $('t').textContent = `T+${t.toFixed(2)} s`;
   $('fr').textContent = `frame ${Math.round(t * fps)} / ${D.frames.length - 1}`;
   $('ph').textContent = phaseAt(t);
   if (document.activeElement !== $('scrub')) $('scrub').value = t;
 }
+const videoClock = () => playing && vidOn && !!vid.getAttribute('src') && vid.readyState >= 2;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (playing) { t += dt * speed; if (t > dur) t = 0; }
-  draw();
+  if (videoClock()) {
+    if (vid.playbackRate !== speed) vid.playbackRate = speed;
+    const end = Math.min(vidOffset + dur, (vid.duration || 99) - 0.02);
+    if (vid.currentTime >= end || vid.ended || vid.currentTime < vidOffset - 0.05) { vid.currentTime = vidOffset; t = 0; }
+    else t = Math.max(0, Math.min(dur, vid.currentTime - vidOffset));
+    if (vid.paused && !vid.seeking) vid.play().catch(() => {});
+  } else {
+    if (!vid.paused) vid.pause();
+    if (playing) { t += dt * speed; if (t > dur) t = 0; }
+  }
+  if (D) draw();   // zonder data (nog niets geladen) niets tekenen, maar de lus blijft lopen
   requestAnimationFrame(loop);
 }
 function setPlay(p) { playing = p; $('play').textContent = p ? '❚❚' : '▶'; $('play').setAttribute('aria-label', p ? 'Pauzeren' : 'Afspelen'); }
