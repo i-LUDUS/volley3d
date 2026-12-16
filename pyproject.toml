@@ -8,5 +8,5 @@ dependencies = ["ultralytics>=8.3", "numpy>=1.26", "scipy>=1.11", "opencv-python
 [project.scripts]
 volley3d = "volley3d.cli:main"
 
-[tool.setuptools.package-data]
-volley3d = ["viewer_template.html"]
+[tool.setuptools]
+packages = ["volley3d"]

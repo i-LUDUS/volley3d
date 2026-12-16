@@ -30,8 +30,8 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
 .tag{font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px;white-space:nowrap}
 </style>
 <header><div class="wrap">
-  <div><h1>Smash in 3D</h1><p>Eén clip, omgezet naar een 3D-skelet op het veld. De opname met de gedetecteerde punten loopt synchroon met de reconstructie: draai rond, vertraag en kijk mee vanuit de speler.</p></div>
-  <span class="tag" id="src">{{SOURCE}}</span>
+  <div><h1>Smash in 3D</h1><p>Een smash als 3D-skelet op het veld: draai rond, vertraag en kijk mee vanuit de speler. Bij een eigen opname loopt de video met de gedetecteerde punten synchroon mee.</p></div>
+  <span class="tag" id="src">Laden…</span>
 </div></header>
 
 <style>
@@ -66,7 +66,7 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
 </style>
 <section class="stage"><div class="wrap" style="padding-top:12px">
   <div class="duo" id="duo">
-  <div class="foot"><video id="vid" src="footage.mp4" muted playsinline preload="auto"></video><span>Opname + YOLO-pose</span></div>
+  <div class="foot"><video id="vid" muted playsinline preload="auto"></video><span>Opname + YOLO-pose</span></div>
   <div class="view" id="view">
     <div class="ov" id="ov"></div>
     <div class="pov" id="pov"></div>
@@ -102,7 +102,7 @@ header p{margin:2px 0 0;color:#d7e2fb;max-width:62ch}
   <h2 id="headline">Metingen uit de beweging</h2>
   <p class="lead">Elke waarde komt uit de 3D-reconstructie van deze ene clip. Tik op "Toon" om naar het moment te springen waarop de meting valt.</p>
   <div class="grid" id="metrics"></div>
-  <p class="note">Schatting uit één camera: hoogtes en tijden zijn betrouwbaar tot op enkele centimeters, armbewegingen dwars op het beeld en de bal minder.</p>
+  <p class="note" id="note">Schatting uit één camera: hoogtes en tijden zijn betrouwbaar tot op enkele centimeters, armbewegingen dwars op het beeld en de bal minder.</p>
 </div></section>
 
 <style>
@@ -124,14 +124,16 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
 footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--mute);font-size:13px}
 </style>
 <section class="sec"><div class="wrap">
+  <div id="how" hidden>
   <h2>Hoe deze reconstructie gemaakt is</h2>
   <p class="lead">Eén statische camera schuin naast het net, geen markers of pak. Het net zelf is de meetlat.</p>
   <div class="steps">
-    <div class="st"><h3>Opname</h3><p>{{FPS_TXT}}</p></div>
-    <div class="st"><h3>2D-pose</h3><p>Ultralytics YOLO11m-pose: 17 punten per frame, gemiddelde betrouwbaarheid {{CONF}}. De bal via kleurdetectie.</p></div>
-    <div class="st"><h3>Kalibratie</h3><p>Netpaal en netrand op {{NET_H}} m geven camerahoogte ({{CAM_H}} m) en kanteling. Controle: de onderrand komt uit op {{BOTTOM}} m (verwacht: {{BOTTOM_EXP}}).</p></div>
-    <div class="st"><h3>Naar 3D</h3><p>De voeten op de vloer bepalen de looplijn; elk punt ligt op een vlak langs die lijn. Mediane botlengtes: dij {{THIGH}} m, scheen {{SHANK}} m.</p></div>
+    <div class="st"><h3>Opname</h3><p id="h-fps"></p></div>
+    <div class="st"><h3>2D-pose</h3><p>Ultralytics YOLO-pose: 17 punten per frame, gemiddelde betrouwbaarheid <span id="h-conf"></span>. De bal via kleurdetectie.</p></div>
+    <div class="st"><h3>Kalibratie</h3><p>Netpaal en netrand op <span id="h-net"></span> m geven camerahoogte (<span id="h-cam"></span> m) en kanteling. Controle: de onderrand komt uit op <span id="h-bot"></span> m (verwacht: <span id="h-exp"></span>).</p></div>
+    <div class="st"><h3>Naar 3D</h3><p>De voeten op de vloer bepalen de looplijn; elk punt ligt op een vlak langs die lijn. Mediane botlengtes: dij <span id="h-thigh"></span> m, scheen <span id="h-shank"></span> m.</p></div>
     <div class="st now"><h3>Analyseren</h3><p>Fasen en metingen gaan naar deze viewer, en als feiten naar de DMN-scoring.</p></div>
+  </div>
   </div>
   <div class="load">
     <label for="file">Eigen JSON laden</label><input type="file" id="file" accept=".json,application/json">
@@ -153,7 +155,6 @@ footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--mute);fo
 
 <footer><div class="wrap">Prototype i-LUDUS · YOLO11-pose (Ultralytics) · Rendering met Three.js · Reconstructie uit één camera, bedoeld als analysehulp, geen labometing.</div></footer>
 
-<script type="application/json" id="data">__DATA__</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -440,12 +441,12 @@ $('pov').onclick = e => { if (e.target.dataset.p) setPov(e.target.dataset.p); };
 $('evs').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); } };
 $('metrics').onclick = e => { if (e.target.dataset.t) { seek(+e.target.dataset.t); setPlay(false); view.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
 $('ann').onclick = e => { annOn = !annOn; e.target.setAttribute('aria-pressed', annOn); if (!annOn) Object.values(L).forEach(l => l.style.display = 'none'); };
-$('vb').onclick = e => { vidOn = !vidOn; e.target.setAttribute('aria-pressed', vidOn); $('duo').classList.toggle('nofoot', !vidOn); };
+$('vb').onclick = () => { if (vid.src) setVideo(!vidOn); };
 $('trl').onclick = e => { trails.visible = !trails.visible; e.target.setAttribute('aria-pressed', trails.visible); };
 $('cp').onclick = async e => { try { await navigator.clipboard.writeText($('fmt').textContent); e.target.textContent = 'Gekopieerd'; } catch { e.target.textContent = 'Kopiëren lukte niet'; } };
 $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { load(JSON.parse(await f.text()), f.name); vidOn = false; $('vb').setAttribute('aria-pressed', false); $('duo').classList.add('nofoot'); $('msg').textContent = `${f.name} geladen: ${D.frames.length} frames.`; }
+  try { load(JSON.parse(await f.text()), f.name); report(D); vid.removeAttribute('src'); setVideo(false); $('msg').textContent = `${f.name} geladen: ${D.frames.length} frames.`; }
   catch (err) { $('msg').textContent = `Kon ${f.name} niet laden: ${err.message}`; }
 };
 addEventListener('keydown', e => {
@@ -457,10 +458,33 @@ addEventListener('keydown', e => {
 const ro = new ResizeObserver(() => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); });
 ro.observe(view);
 
-load(JSON.parse($('data').textContent));
-seek(evT('Balcontact') ?? 0);
-setPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches);
-requestAnimationFrame(loop);
+// ---------- opstarten: data en video naast de pagina (of via ?data=...&video=...) ----------
+function setVideo(on) { vidOn = on; $('vb').setAttribute('aria-pressed', on); $('vb').disabled = !vid.src; $('duo').classList.toggle('nofoot', !on); }
+function report(D) {
+  const r = D.meta.report; $('how').hidden = !r; if (!r) { $('note').textContent = 'Voorbeelddata zonder meetrapport.'; return; }
+  const n = (v, d = 2) => v == null ? '–' : fmt(v, d);
+  $('h-fps').textContent = r.step > 1 ? `${n(r.video_fps, 0)} fps, verwerkt op elk ${r.step}e beeld: ${n(D.meta.fps, 1)} fps.` : `${n(D.meta.fps, 1)} fps, elk beeld verwerkt.`;
+  $('h-conf').textContent = n(r.pose_conf); $('h-net').textContent = n(D.meta.net_height); $('h-cam').textContent = n(r.camera_height);
+  $('h-bot').textContent = n(r.bottom_band, 3); $('h-exp').textContent = n(r.bottom_band_expected);
+  $('h-thigh').textContent = n(r.segments?.thigh); $('h-shank').textContent = n(r.segments?.shank);
+}
+async function start() {
+  const q = new URLSearchParams(location.search);
+  const dataUrl = q.get('data') || 'smash3d.json', videoUrl = q.get('video') || (q.get('data') ? null : 'footage.mp4');
+  try {
+    const res = await fetch(dataUrl); if (!res.ok) throw new Error(`${dataUrl}: HTTP ${res.status}`);
+    load(await res.json()); report(D);
+  } catch (err) {
+    $('src').textContent = 'Geen data';
+    $('msg').textContent = `Kon de data niet laden (${err.message}). Open de viewer via een webserver, of laad hieronder een JSON-bestand.`;
+    setVideo(false); requestAnimationFrame(loop); return;
+  }
+  if (videoUrl) { vid.src = videoUrl; vid.onerror = () => { vid.removeAttribute('src'); setVideo(false); }; setVideo(true); } else setVideo(false);
+  seek(evT('Balcontact') ?? 0);
+  setPlay(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+  requestAnimationFrame(loop);
+}
+start();
 }
 </script>
 </body>

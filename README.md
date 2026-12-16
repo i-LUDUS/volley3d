@@ -28,9 +28,12 @@ python -m volley3d calib-frame clip.mp4 --out calib.jpg
 # 2. Kalibratie invullen (zie hieronder), daarna de volledige pipeline
 python -m volley3d run clip.mp4 --calib calib.json --out out/ --source "Training 16/12"
 
-# 3. Viewer openen (een browser speelt de video niet af vanaf file://)
+# 3. Viewer openen (de viewer laadt zijn data via fetch, dus niet via file://)
 cd out && python -m http.server 8000      # open http://localhost:8000
 ```
+
+Installeer het pakket vanuit de repo met `pip install -e .` als je het `volley3d`-commando wilt gebruiken in
+plaats van `python -m volley3d`. De viewer-app wordt dan uit `viewer/` van de repo gehaald.
 
 Opties van `run`:
 
@@ -87,7 +90,7 @@ Voorbeeld: [`examples/calib_gx010054.json`](examples/calib_gx010054.json) (testc
 - `smash3d.json`: 3D-keypoints (COCO-17) per frame in meter, de bal, de fasen en de metingen.
   Terreincoördinaten: net op x = 0, speler op x < 0, y omhoog, z langs het net (antenne op |z| = 4,5).
 - `footage.mp4`: de opname met de 2D-punten erover, synchroon met de viewer.
-- `index.html`: interactieve viewer (Three.js), werkt offline op de Google Fonts en de Three.js-CDN na.
+- `index.html`: kopie van de viewer-app, die `smash3d.json` en `footage.mp4` uit dezelfde map leest.
 
 Metingen in `metrics`:
 
@@ -106,6 +109,33 @@ Metingen in `metrics`:
 
 Deze waarden zijn bedoeld als feiten voor de DMN-scoring van i-LUDUS (bijvoorbeeld
 `landing_knee < 100` → "landt met gebogen knieën").
+
+## Viewer
+
+De viewer is één losse app: [`viewer/index.html`](viewer/index.html) (Three.js via CDN, geen build-stap).
+Hij leest standaard `smash3d.json` en `footage.mp4` uit zijn eigen map. Met URL-parameters kies je een andere clip:
+
+```
+index.html?data=clips/smash-01/smash3d.json&video=clips/smash-01/footage.mp4
+```
+
+Zonder video verdwijnt de videoband. Zonder `meta.report` (bijvoorbeeld de demo) verdwijnt het meetrapport.
+Via "Eigen JSON laden" kan je ook een bestand van je computer openen.
+
+### Online zetten met GitHub Pages
+
+De map [`docs/`](docs/) is een kant-en-klare site met de viewer en een gesimuleerde demo
+(`examples/demo_spike.py`, geen echte speler). Een verwerkte clip voeg je zo toe:
+
+```bash
+python -m volley3d site out/ docs/ --name smash-01
+```
+
+Dat zet de data en video in `docs/clips/smash-01/`, ververst `docs/index.html` met de laatste viewer en houdt
+een lijst bij in `docs/clips/index.json`. Activeren: repo → Settings → Pages → Deploy from a branch → `main`, map `/docs`.
+
+Let op: een Pages-site is altijd publiek, ook als de repo privé is (Pages op een private repo vraagt bovendien
+een betaald GitHub-plan). Zet er alleen clips op van spelers die daarmee akkoord gaan.
 
 ## Hoe de 3D-reconstructie werkt
 

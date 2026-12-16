@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 *.mp4
 !examples/*.mp4
+!docs/**/*.mp4

@@ -2,6 +2,7 @@
 
   volley3d run clip.mp4 --calib calib.json --out out/      volledige pipeline -> out/index.html
   volley3d calib-frame clip.mp4 --out calib.jpg            eerste frame met pixelraster, om de kalibratie af te lezen
+  volley3d site out/ docs/ --name smash-01                 verwerkte clip in een site-map zetten (GitHub Pages)
 """
 import argparse
 import json
@@ -36,15 +37,16 @@ def cmd_run(a):
     if abs(cam.check_bottom - cam.check_bottom_expected) > 0.08:
         print("  LET OP: de kalibratie lijkt niet te kloppen (onderrand wijkt > 8 cm af). Controleer de punten of de beeldhoek.")
     data, rep = reconstruct.reconstruct(kp, balls, cam, fps, a.hand)
-    data["meta"].update({"title": a.title, "source": a.source, "video_fps": vfps})
+    data["meta"].update({"title": a.title, "source": a.source, "video_fps": vfps,
+                         "report": {**rep, "step": step, "video_fps": round(vfps, 3)}})
     json.dump(data, open(os.path.join(a.out, "smash3d.json"), "w"), separators=(",", ":"))
     first, end = rep["frames"]
     ball_from = max(first, rep["takeoff"] - int(fps * 0.3))
     overlay.render(frames, kp, balls, first, end, fps, os.path.join(a.out, "footage.mp4"), ball_from=ball_from)
-    viewer.build(data, rep, os.path.join(a.out, "index.html"), a.source, vfps, step)
+    viewer.build(a.out)
     print("metingen:", json.dumps(data["metrics"], ensure_ascii=False))
     print("botlengtes (m):", rep["segments"])
-    print(f"klaar: {os.path.join(a.out, 'index.html')} (open via een lokale webserver, zie README)")
+    print(f"klaar: {a.out}/ (open met: cd {a.out} && python -m http.server 8000)")
 
 
 def cmd_calib_frame(a):
@@ -66,6 +68,13 @@ def cmd_calib_frame(a):
     print(f"{a.out} geschreven ({w}x{h}). Vul deze maat in als image_size in calib.json.")
 
 
+def cmd_site(a):
+    from . import viewer
+    url = viewer.site(a.out, a.site, a.name)
+    print(f"clip '{a.name}' staat in {a.site}/clips/{a.name}/")
+    print(f"open: {url}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="volley3d", description="Volleybalclip -> 3D-skelet en interactieve viewer")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -82,6 +91,10 @@ def main(argv=None):
     c.add_argument("video"); c.add_argument("--out", default="calib.jpg")
     c.add_argument("--t", type=float, default=0.0); c.add_argument("--width", type=int, default=1920)
     c.set_defaults(fn=cmd_calib_frame)
+    st = sub.add_parser("site", help="verwerkte clip in een site-map zetten (bv. docs/ voor GitHub Pages)")
+    st.add_argument("out", help="uitvoermap van 'run'"); st.add_argument("site", help="site-map, bv. docs")
+    st.add_argument("--name", required=True, help="korte naam, wordt deel van de URL")
+    st.set_defaults(fn=cmd_site)
     a = p.parse_args(argv)
     a.fn(a)
 
