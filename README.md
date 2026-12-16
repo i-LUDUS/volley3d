@@ -187,6 +187,42 @@ een lijst bij in `docs/clips/index.json`. Activeren: repo → Settings → Pages
 Let op: een Pages-site is altijd publiek, ook als de repo privé is (Pages op een private repo vraagt bovendien
 een betaald GitHub-plan). Zet er alleen clips op van spelers die daarmee akkoord gaan.
 
+### Online zetten met Azure Static Web Apps
+
+Dezelfde map `docs/` kan ook als Azure Static Web App draaien, naast of in plaats van Pages. Er is geen
+backend en geen build-stap: Azure serveert de bestanden zoals ze in `docs/` staan.
+
+Het verschil met Pages zit in [`docs/staticwebapp.config.json`](docs/staticwebapp.config.json). Die zet de
+headers `Cross-Origin-Opener-Policy: same-origin` en `Cross-Origin-Embedder-Policy: require-corp`. Daardoor is
+de pagina *cross-origin isolated* en kan ONNX Runtime Web met meerdere threads rekenen (tot 4). Dat helpt vooral
+als er geen WebGPU is. In een test met yolo11n-pose op de CPU (WebAssembly) ging één beeld van ongeveer 500 ms
+naar ongeveer 250 tot 375 ms. Op Pages blijft de viewer werken met één thread. Three.js, ONNX Runtime
+(jsDelivr) en de lettertypes (Google Fonts) worden met `crossorigin="anonymous"` geladen, zodat ze onder die
+headers blijven werken.
+
+Eenmalig in te stellen:
+
+1. **Resource aanmaken.** In de Azure Portal: *Create a resource* → *Static Web App*. Kies een resourcegroep,
+   een naam, plan *Free* (de app is ongeveer 55 MB, de limiet is 250 MB per omgeving) en een regio in Europa
+   (bijvoorbeeld *West Europe*). Kies bij *Deployment details* de bron **Other**, niet GitHub. Anders zet Azure
+   een tweede workflow in de repo, naast de workflow die hier al staat.
+2. **Token kopiëren.** Open de nieuwe resource → *Overview* → *Manage deployment token* en kopieer het token.
+3. **Secret instellen.** In GitHub: repo → *Settings* → *Secrets and variables* → *Actions* →
+   *New repository secret*, naam `AZURE_STATIC_WEB_APPS_API_TOKEN`, waarde het token.
+4. **Eerste deploy.** Ga naar *Actions* → *Azure Static Web App* → *Re-run*, of merge iets naar `main` dat
+   `docs/` wijzigt. De URL staat in de Azure Portal onder *Overview* (`https://<naam>.azurestaticapps.net`).
+
+Daarna gaat het vanzelf, via [`.github/workflows/azure-static-web-app.yml`](.github/workflows/azure-static-web-app.yml):
+elke push naar `main` die `docs/` raakt, gaat naar productie. Elke pull request krijgt een eigen preview-URL
+(het Free-plan heeft er 3 tegelijk), en die verdwijnt weer als de PR sluit. Zolang het secret niet bestaat,
+slaat de workflow de deploy over zonder te falen.
+
+Controle na de deploy: open de site, druk F12 en typ `crossOriginIsolated` in de console. Dat moet `true` geven.
+
+Eigen domein (bijvoorbeeld onder i-ludus.be): resource → *Custom domains* → *Add*, met een CNAME-record bij je
+DNS-beheerder. Azure regelt het certificaat zelf. Ook een Static Web App is standaard publiek: dezelfde regel
+over spelersbeelden geldt hier. Afschermen met een login kan later via `staticwebapp.config.json`.
+
 ## Hoe de 3D-reconstructie werkt
 
 1. **Camera**: het verdwijnpunt van de twee netranden geeft de kanteling van de camera; de netpaal plus de
